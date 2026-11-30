@@ -6,8 +6,8 @@
 
 @section('page_title', 'Dashboard C-AJI')
 @section('page_subtitle', $isPsychologist
-    ? 'Counseling Administration Journal of Intelligence — Ringkasan layanan konseling, kasus prioritas & statistik bulan ' . $activeMonthLabel
-    : 'Counseling Administration Journal of Intelligence — Informasi umum administrasi & statistik operasional periode ' . $activeMonthLabel)
+    ? 'Counseling Administration Journaling of Intelligence — Ringkasan layanan konseling, kasus prioritas & statistik bulan ' . $activeMonthLabel
+    : 'Counseling Administration Journaling of Intelligence — Informasi umum administrasi & statistik operasional periode ' . $activeMonthLabel)
 
 @section('content')
 <div class="space-y-6">
@@ -19,7 +19,7 @@
                     <span>Periode Aktif: {{ $activeMonthLabel }}</span>
                 </span>
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                    Selamat Datang di C-AJI (Counseling Administration Journal of Intelligence)
+                    Selamat Datang di C-AJI (Counseling Administration Journaling of Intelligence)
                 </h1>
                 <p class="mt-2 text-sm text-sky-50/95 leading-relaxed">
                     @if ($isPsychologist)
@@ -30,7 +30,7 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-3 shrink-0">
-                @if ($isPsychologist)
+                @if (auth()->user()?->canCreateCounselingCases())
                     <a href="{{ route('bk.create') }}"
                        class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-sky-950 shadow-xs hover:bg-sky-50 transition-colors">
                         <svg class="w-4 h-4 text-sky-600" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
@@ -38,13 +38,15 @@
                         </svg>
                         <span>Catat Kasus Baru</span>
                     </a>
+                @endif
+                @if ($isPsychologist)
                     <a href="{{ route('bk.index') }}"
                        class="inline-flex items-center gap-2 rounded-xl bg-sky-700/60 border border-sky-300/30 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition-colors">
                         <span>Rekap Data Kasus</span>
                     </a>
                 @elseif (auth()->user()?->canAccessIdentitas())
                     <a href="{{ route('bk.identitas') }}"
-                       class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-sky-950 shadow-xs hover:bg-sky-50 transition-colors">
+                       class="inline-flex items-center gap-2 rounded-xl bg-sky-700/60 border border-sky-300/30 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition-colors">
                         <span>Kelola Identitas</span>
                     </a>
                 @endif
@@ -305,7 +307,7 @@
             </div>
 
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Master Program Studi</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Program Studi</span>
                 <div class="text-3xl font-extrabold text-sky-600 mt-3">{{ $generalStats['prodi_total'] ?? 0 }} <span class="text-sm font-semibold text-slate-500">Prodi</span></div>
                 <p class="mt-1 text-xs text-slate-500">Kategori prodi/unit aktif terdaftar</p>
             </div>
@@ -345,8 +347,8 @@
                 <h3 class="text-base font-bold text-slate-900 mb-1">Kebijakan Privasi &amp; Akses Rekam Medis</h3>
                 <p class="text-xs text-slate-500 mb-4">Pembatasan kerahasiaan data layanan konseling di sistem C-AJI</p>
                 <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-4 text-xs text-slate-700 space-y-2 leading-relaxed">
-                    <p>Sesuai kebijakan kerahasiaan data psikologi &amp; rekam medis, rincian kasus, deskripsi masalah, hasil konseling, tindak lanjut, dan pencetakan lembar rekam kasus hanya dapat diakses oleh akun dengan role <strong>Psikologi / Konselor</strong>.</p>
-                    <p>Akun non-psikolog hanya menampilkan data umum administrasi yang tidak berkaitan langsung dengan catatan rekam medis.</p>
+                    <p>Sesuai kebijakan kerahasiaan data psikologi &amp; rekam medis, akses melihat kembali ikhtisar maupun rincian kasus, hasil konseling, tindak lanjut, dan pencetakan lembar rekam kasus hanya diperuntukkan bagi akun <strong>Super Admin</strong> dan <strong>Psikologi / Konselor</strong>.</p>
+                    <p>Akun <strong>Staff Administrasi</strong> dapat menginput pencatatan konseling baru dan melihat statistik laporan agregat umum, namun tidak dapat melihat kembali catatan yang sudah diinput.</p>
                 </div>
             </div>
         </div>

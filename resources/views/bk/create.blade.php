@@ -19,10 +19,17 @@
             </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-            <a href="{{ route('bk.index') }}"
-               class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                <span>&larr; Lihat Rekap Kasus</span>
-            </a>
+            @if (auth()->user()?->canAccessRekap())
+                <a href="{{ route('bk.index') }}"
+                   class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                    <span>&larr; Lihat Rekap Kasus</span>
+                </a>
+            @else
+                <a href="{{ route('bk.dashboard') }}"
+                   class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                    <span>&larr; Kembali ke Dashboard</span>
+                </a>
+            @endif
         </div>
     </div>
 

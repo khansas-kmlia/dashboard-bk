@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
 @section('page_title', 'Laporan C-AJI (' . ($periodTypeLabel ?? 'Per Bulan') . ')')
-@section('page_subtitle', 'Counseling Administration Journal of Intelligence — Rekapitulasi jumlah case (' . ($periodTypeLabel ?? 'Per Bulan') . ') dan analisis ragam masalah periode ' . $monthLabel)
+@section('page_subtitle', 'Counseling Administration Journaling of Intelligence — Rekapitulasi jumlah case (' . ($periodTypeLabel ?? 'Per Bulan') . ') dan analisis ragam masalah periode ' . $monthLabel)
 
 @section('content')
 <div class="space-y-8 no-print">
     <!-- Top Header & Filter Periode Laporan -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="flex flex-col gap-5">
             <div>
                 <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-600 mb-1">
                     <span>Laporan Resmi Unit C-AJI</span>
@@ -22,8 +22,8 @@
                 </p>
             </div>
 
-            <!-- Action Buttons (Print & Export CSV) -->
-            <div class="flex flex-wrap items-center gap-2.5 no-print">
+            <!-- Action Buttons (CSV, Preview Print, Download Word/PDF, Direct Print) -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100 no-print">
                 @if ($canViewCaseDetails ?? auth()->user()?->canAccessRekap())
                     <a href="{{ route('bk.report.csv', [
                             'period_type' => $periodType ?? 'bulanan',
@@ -33,8 +33,8 @@
                             'semester' => $selectedSemester ?? 1,
                             'category' => $selectedCategory,
                         ]) }}"
-                       class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                        <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                       class="h-9 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                         </svg>
                         <span>Unduh CSV / Excel</span>
@@ -50,25 +50,25 @@
                         'category' => $selectedCategory,
                     ]) }}"
                    id="link-preview-cetak-resmi"
-                   class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                    <svg class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                   class="h-9 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                    <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                     </svg>
                     <span>Pratinjau Cetak Resmi ({{ $periodTypeLabel ?? 'Per Bulan' }})</span>
                 </a>
 
-                <div class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5">
+                <div class="h-9 inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5">
                     <select id="period-download-format"
                             aria-label="Format download laporan BK"
-                            class="rounded-l-lg bg-transparent px-2.5 py-2 text-xs font-semibold text-emerald-800 focus:outline-none cursor-pointer">
+                            class="h-full rounded-l-lg bg-transparent px-2.5 text-xs font-semibold text-emerald-800 focus:outline-none cursor-pointer">
                         <option value="pdf">PDF (.pdf)</option>
                         <option value="docx">Word (.docx)</option>
                     </select>
                     <button type="button"
                             id="btn-download-period-report"
                             onclick="downloadPeriodReportDocument()"
-                            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                            class="h-full inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                         </svg>
                         <span>Download Laporan</span>
@@ -78,8 +78,8 @@
                 <button type="button"
                         id="btn-cetak-laporan-periode"
                         onclick="cetakLaporanPeriodeResmi()"
-                        class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-sky-500 transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        class="h-9 inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-sky-500 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
                     </svg>
                     <span id="label-btn-cetak-periode">Cetak Laporan ({{ $periodTypeLabel ?? 'Per Bulan' }})</span>
@@ -104,13 +104,13 @@
         </div>
 
         <!-- Filter Periode Laporan -->
-        <form id="report-filter-form" action="{{ route('bk.report') }}" method="GET" class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end no-print">
-            <div class="lg:col-span-2">
+        <form id="report-filter-form" action="{{ route('bk.report') }}" method="GET" class="mt-4 pt-4 border-t border-slate-100 flex flex-col lg:flex-row lg:flex-wrap xl:flex-nowrap items-stretch lg:items-end gap-3.5 no-print">
+            <div class="w-full lg:w-44 shrink-0">
                 <label for="period_type" class="block text-xs font-bold text-slate-700 mb-1.5">Jenis Periode</label>
                 <select name="period_type"
                         id="period_type"
                         onchange="onReportFilterChanged(this.value)"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        class="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     <option value="bulanan" @selected($activePeriod === 'bulanan')>Per Bulan</option>
                     <option value="triwulan" @selected($activePeriod === 'triwulan')>Per Triwulan</option>
                     <option value="semester" @selected($activePeriod === 'semester')>Per Semester</option>
@@ -119,23 +119,23 @@
             </div>
 
             <!-- Input: Per Bulan -->
-            <div id="period-input-month" class="lg:col-span-3 {{ $activePeriod === 'bulanan' ? '' : 'hidden' }}">
-                <label for="month" class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Bulan & Tahun</label>
+            <div id="period-input-month" class="w-full lg:w-52 shrink-0 {{ $activePeriod === 'bulanan' ? '' : 'hidden' }}">
+                <label for="month" class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Bulan &amp; Tahun</label>
                 <input type="month"
                        name="month"
                        id="month"
                        value="{{ $selectedMonth }}"
                        onchange="submitReportFilterForm()"
-                       class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                       class="w-full h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
             </div>
 
             <!-- Input: Tahun (untuk Triwulan, Semester, Tahunan) -->
-            <div id="period-input-year" class="lg:col-span-2 {{ $activePeriod !== 'bulanan' ? '' : 'hidden' }}">
+            <div id="period-input-year" class="w-full lg:w-32 shrink-0 {{ $activePeriod !== 'bulanan' ? '' : 'hidden' }}">
                 <label for="year" class="block text-xs font-bold text-slate-700 mb-1.5">Tahun</label>
                 <select name="year"
                         id="year"
                         onchange="submitReportFilterForm()"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        class="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     @foreach (($availableYears ?? [now()->year]) as $yr)
                         <option value="{{ $yr }}" @selected((int) ($selectedYear ?? now()->year) === (int) $yr)>{{ $yr }}</option>
                     @endforeach
@@ -143,12 +143,12 @@
             </div>
 
             <!-- Input: Triwulan -->
-            <div id="period-input-quarter" class="lg:col-span-3 {{ $activePeriod === 'triwulan' ? '' : 'hidden' }}">
+            <div id="period-input-quarter" class="w-full lg:w-52 shrink-0 {{ $activePeriod === 'triwulan' ? '' : 'hidden' }}">
                 <label for="quarter" class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Triwulan</label>
                 <select name="quarter"
                         id="quarter"
                         onchange="submitReportFilterForm()"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        class="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     <option value="1" @selected((int) ($selectedQuarter ?? 1) === 1)>Triwulan I (Jan - Mar)</option>
                     <option value="2" @selected((int) ($selectedQuarter ?? 1) === 2)>Triwulan II (Apr - Jun)</option>
                     <option value="3" @selected((int) ($selectedQuarter ?? 1) === 3)>Triwulan III (Jul - Sep)</option>
@@ -157,23 +157,23 @@
             </div>
 
             <!-- Input: Semester -->
-            <div id="period-input-semester" class="lg:col-span-3 {{ $activePeriod === 'semester' ? '' : 'hidden' }}">
+            <div id="period-input-semester" class="w-full lg:w-52 shrink-0 {{ $activePeriod === 'semester' ? '' : 'hidden' }}">
                 <label for="semester" class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Semester</label>
                 <select name="semester"
                         id="semester"
                         onchange="submitReportFilterForm()"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        class="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     <option value="1" @selected((int) ($selectedSemester ?? 1) === 1)>Semester I (Jan - Jun)</option>
                     <option value="2" @selected((int) ($selectedSemester ?? 1) === 2)>Semester II (Jul - Des)</option>
                 </select>
             </div>
 
-            <div class="lg:col-span-5">
+            <div class="w-full lg:flex-1 min-w-[200px]">
                 <label for="category" class="block text-xs font-bold text-slate-700 mb-1.5">Filter Kategori</label>
                 <select name="category"
                         id="category"
                         onchange="submitReportFilterForm()"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        class="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     <option value="">-- Semua Kategori --</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category->value }}" @selected($selectedCategory === $category->value)>
@@ -183,9 +183,9 @@
                 </select>
             </div>
 
-            <div class="lg:col-span-2">
+            <div class="w-full lg:w-auto shrink-0">
                 <button type="submit"
-                        class="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 transition-colors cursor-pointer">
+                        class="w-full lg:w-auto h-10 rounded-xl bg-sky-600 px-5 text-xs font-semibold text-white hover:bg-sky-500 transition-colors cursor-pointer whitespace-nowrap">
                     Tampilkan Laporan
                 </button>
             </div>
@@ -223,17 +223,22 @@
                 @if ($reportSummary['dominant_category'])
                     Dominan: <strong class="text-slate-800">{{ $reportSummary['dominant_category']['category'] }} ({{ $reportSummary['dominant_category']['count'] }})</strong>
                 @else
-                    Belum ada kasus tercatat pada bulan ini
+                    Belum ada kasus tercatat pada periode ini
                 @endif
             </p>
         </div>
 
-        <!-- Siswa Terlayani -->
+        <!-- Cakupan Layanan Konseling -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
             <span class="text-xs font-bold uppercase tracking-wider text-sky-600">Cakupan Layanan Konseling</span>
             <div class="mt-3 flex items-baseline gap-2">
-                <span class="text-4xl font-extrabold text-slate-900">{{ $reportSummary['unique_students'] }}</span>
-                <span class="text-sm font-semibold text-slate-500">Siswa Terlayani</span>
+                @if ($canViewCaseDetails ?? auth()->user()?->canAccessRekap())
+                    <span class="text-4xl font-extrabold text-slate-900">{{ $reportSummary['unique_students'] }}</span>
+                    <span class="text-sm font-semibold text-slate-500">Siswa Terlayani</span>
+                @else
+                    <span class="text-4xl font-extrabold text-slate-900">{{ count($classBreakdown) }}</span>
+                    <span class="text-sm font-semibold text-slate-500">Prodi Terdata</span>
+                @endif
             </div>
             <p class="mt-2 text-xs text-slate-500">
                 Meliputi <strong class="text-slate-800">{{ count($classBreakdown) }} prodi</strong> pada periode {{ $monthLabel }}

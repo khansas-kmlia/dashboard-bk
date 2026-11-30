@@ -65,7 +65,15 @@ class User extends Authenticatable
     }
 
     /**
-     * Super Admin & Psikologi: full access to create/edit/delete counseling cases, results, follow-up & print sheet.
+     * Super Admin, Psikologi, Staff: can open the create form and submit new counseling records.
+     */
+    public function canCreateCounselingCases(): bool
+    {
+        return $this->hasRole(UserRole::SuperAdmin, UserRole::Psikologi, UserRole::Staff);
+    }
+
+    /**
+     * Super Admin & Psikologi: full access to edit/delete counseling cases, results, follow-up & categories.
      */
     public function canManageCounselingCases(): bool
     {

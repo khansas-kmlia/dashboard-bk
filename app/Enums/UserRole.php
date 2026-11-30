@@ -28,9 +28,9 @@ enum UserRole: string
     public function description(): string
     {
         return match ($this) {
-            self::SuperAdmin => 'Akses penuh ke seluruh fitur: Identitas, Kasus & Konseling, Rekap, Cetak, Laporan, Master Data & Akun',
+            self::SuperAdmin => 'Akses penuh ke seluruh fitur: Identitas, Kasus & Konseling, Rekap, Cetak, Laporan, Pengaturan Data & Akun',
             self::Psikologi => 'Akses penuh Identitas, Rekap & Pencatatan Kasus, Hasil Konseling, Cetak Lembar Rekam Kasus & Laporan',
-            self::Staff => 'Akses menu Identitas dan laporan BK agregat tanpa melihat detail maupun sekilas rekam kasus / hasil konseling',
+            self::Staff => 'Akses Identitas, input pencatatan konseling baru & laporan agregat tanpa melihat kembali sekilas maupun detail rekam kasus / hasil konseling',
             self::Atasan => 'Akses statistik umum & ringkasan agregat layanan tanpa akses detail kasus / rekam medis',
         };
     }

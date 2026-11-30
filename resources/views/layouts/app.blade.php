@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'C-AJI — Counseling Administration Journal of Intelligence' }}</title>
+    <title>{{ $title ?? 'C-AJI — Counseling Administration Journaling of Intelligence' }}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,9 +79,9 @@
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span class="font-extrabold text-white tracking-tight text-lg">C-AJI</span>
-                            <span class="rounded bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 uppercase tracking-wider">JOURNAL</span>
+                            <span class="rounded bg-sky-400/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300 uppercase tracking-wider">JOURNALING</span>
                         </div>
-                        <p class="text-[10px] text-sky-200/80 leading-tight">Counseling Admin Journal</p>
+                        <p class="text-[10px] text-sky-200/80 leading-tight">Counseling Admin Journaling</p>
                     </div>
                 </a>
                 <button type="button" onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
@@ -127,8 +127,8 @@
                             </a>
                         @endif
 
-                        <!-- Menu 4: Pencatatan Kasus & Konseling (Super Admin & Psikologi) -->
-                        @if ($currentUser?->canManageCounselingCases())
+                        <!-- Menu 4a: Pencatatan Kasus & Konseling (Super Admin, Psikologi & Staff) -->
+                        @if ($currentUser?->canCreateCounselingCases())
                             <a href="{{ route('bk.create') }}"
                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('bk.create') ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30' : 'text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -136,7 +136,10 @@
                                 </svg>
                                 <span>Pencatatan Konseling</span>
                             </a>
+                        @endif
 
+                        <!-- Menu 4b: Kelola Kategori Case (Super Admin & Psikologi) -->
+                        @if ($currentUser?->canManageCounselingCases())
                             <a href="{{ route('categories.index') }}"
                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('categories.*') ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30' : 'text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -158,14 +161,14 @@
                             </a>
                         @endif
 
-                        <!-- Menu 6: Manajemen Akun & Master Data (Hanya Super Admin) -->
+                        <!-- Menu 6: Manajemen Akun & Pengaturan Data (Hanya Super Admin) -->
                         @if ($currentUser?->canManageUsers())
                             <a href="{{ route('prodi.index') }}"
                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('prodi.*') ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30' : 'text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.903 59.903 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342" />
                                 </svg>
-                                <span>Master Prodi</span>
+                                <span>Prodi</span>
                             </a>
 
                             <a href="{{ route('statuses.index') }}"
@@ -173,7 +176,7 @@
                                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                                 </svg>
-                                <span>Master Status Penanganan</span>
+                                <span>Status Penanganan</span>
                             </a>
 
                             <a href="{{ route('psychologists.index') }}"
@@ -181,7 +184,7 @@
                                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                                 </svg>
-                                <span>Master Pilihan Psikolog</span>
+                                <span>Pilihan Psikolog</span>
                             </a>
 
                             <a href="{{ route('users.index') }}"
@@ -261,10 +264,10 @@
 
                     <div class="min-w-0">
                         <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">
-                            @yield('page_title', 'C-AJI — Counseling Administration Journal of Intelligence')
+                            @yield('page_title', 'C-AJI — Counseling Administration Journaling of Intelligence')
                         </h2>
                         <p class="text-xs text-slate-500 hidden sm:block truncate">
-                            @yield('page_subtitle', 'Counseling Administration Journal of Intelligence')
+                            @yield('page_subtitle', 'Counseling Administration Journaling of Intelligence')
                         </p>
                     </div>
                 </div>
@@ -296,7 +299,7 @@
                                 </div>
                                 <div class="text-left hidden sm:block max-w-[180px]">
                                     <p class="text-xs font-bold text-slate-900 truncate leading-tight">{{ $currentUser->name }}</p>
-                                    <span class="inline-flex items-center rounded px-1.5 py-0.2 text-[10px] font-bold ring-1 ring-inset {{ $currentUser->role->badgeClasses() }} mt-0.5">
+                                    <span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ring-1 ring-inset {{ $currentUser->role->badgeClasses() }} mt-0.5">
                                         {{ $currentUser->role->label() }}
                                     </span>
                                 </div>
@@ -387,7 +390,7 @@
 
             <!-- Footer -->
             <footer class="bg-white border-t border-slate-200/80 px-4 sm:px-6 lg:px-8 py-4 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2 no-print">
-                <p class="font-semibold text-slate-700">C-AJI &mdash; Counseling Administration Journal of Intelligence</p>
+                <p class="font-semibold text-slate-700">C-AJI &mdash; Counseling Administration Journaling of Intelligence</p>
                 <p>Jurnal Administrasi Layanan Konseling, Penanganan Kasus & Laporan Terpadu</p>
             </footer>
         </div>

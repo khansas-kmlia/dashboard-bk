@@ -209,9 +209,15 @@ class CounselingRecordController extends Controller
 
         $record = CounselingRecord::create($data);
 
+        if ($request->user()?->canAccessRekap()) {
+            return redirect()
+                ->route('bk.show', $record)
+                ->with('success', "Data kasus & konseling untuk {$record->student_name} ({$record->case_code}) berhasil disimpan.");
+        }
+
         return redirect()
-            ->route('bk.show', $record)
-            ->with('success', "Data kasus & konseling untuk {$record->student_name} ({$record->case_code}) berhasil disimpan.");
+            ->route('bk.create')
+            ->with('success', "Pencatatan kasus & konseling berhasil disimpan ({$record->case_code}). Demi kerahasiaan rekam medis, rincian maupun ikhtisar kasus tidak ditampilkan kembali pada akun Staff Administrasi.");
     }
 
     /**

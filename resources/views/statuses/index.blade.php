@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_title', 'Master Status Penanganan')
+@section('page_title', 'Status Penanganan')
 @section('page_subtitle', 'Khusus Super Admin: Kelola daftar status penanganan kasus BK pada form pencatatan, filter rekap, dan laporan')
 
 @section('content')

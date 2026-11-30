@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Login C-AJI — Counseling Administration Journal of Intelligence</title>
+    <title>Login C-AJI — Counseling Administration Journaling of Intelligence</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,9 +30,9 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-extrabold text-2xl tracking-tight text-white">C-AJI</span>
-                            <span class="rounded bg-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200 uppercase tracking-wider">JOURNAL</span>
+                            <span class="rounded bg-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200 uppercase tracking-wider">JOURNALING</span>
                         </div>
-                        <p class="text-xs text-sky-200">Counseling Administration Journal of Intelligence</p>
+                        <p class="text-xs text-sky-200">Counseling Administration Journaling of Intelligence</p>
                     </div>
                 </div>
 
@@ -74,7 +74,7 @@
                             <span class="font-bold text-sm text-white group-hover:text-amber-200">3. Staff Administrasi</span>
                             <span class="text-[11px] font-mono bg-amber-500/40 px-2 py-0.5 rounded text-amber-100">NIP: 198706152010011003</span>
                         </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Akses menu Identitas umum &amp; laporan BK agregat tanpa rekam medis / hasil konseling.</p>
+                        <p class="text-xs text-sky-100/80 mt-1">Input Identitas, Pencatatan Konseling &amp; Laporan Agregat (tanpa akses melihat kembali catatan kasus/rekam medis).</p>
                     </button>
 
                     <button type="button"
@@ -99,7 +99,7 @@
         <div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center bg-white">
             <div class="max-w-md mx-auto w-full">
                 <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Masuk ke C-AJI</h2>
-                <p class="text-xs text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Counseling Administration Journal of Intelligence</p>
+                <p class="text-xs text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Counseling Administration Journaling of Intelligence</p>
                 <p class="text-xs text-slate-500 mt-1">Masukkan NIP dan kata sandi akun Anda untuk melanjutkan</p>
 
                 @if (session('success'))
@@ -169,7 +169,7 @@
                                     <th class="p-2 text-center">Identitas</th>
                                     <th class="p-2 text-center">Kasus &amp; Cetak</th>
                                     <th class="p-2 text-center">Statistik Umum</th>
-                                    <th class="p-2 text-center">Akun &amp; Master</th>
+                                    <th class="p-2 text-center">Akun &amp; Pengaturan</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200 text-slate-700">

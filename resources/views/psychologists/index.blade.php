@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_title', 'Master Pilihan Psikolog')
+@section('page_title', 'Pilihan Psikolog')
 @section('page_subtitle', 'Khusus Super Admin: Kelola daftar psikolog (semua berstatus Psikolog & jabatan Psikolog)')
 
 @section('content')

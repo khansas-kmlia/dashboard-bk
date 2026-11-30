@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page_title', 'Master Pilihan Prodi')
+@section('page_title', 'Pilihan Prodi')
 @section('page_subtitle', 'Khusus Super Admin: Kelola daftar pilihan Prodi yang tampil di halaman Identitas, Pencatatan Kasus, dan Filter Pencarian')
 
 @section('content')

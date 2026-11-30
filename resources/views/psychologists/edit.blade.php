@@ -7,7 +7,7 @@
 <div class="max-w-3xl space-y-6">
     <div>
         <a href="{{ route('psychologists.index') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700 mb-1">
-            <span>&larr; Kembali ke Master Pilihan Psikolog</span>
+            <span>&larr; Kembali ke Pilihan Psikolog</span>
         </a>
         <h1 class="text-xl font-extrabold text-slate-900">Edit Data Psikolog</h1>
     </div>

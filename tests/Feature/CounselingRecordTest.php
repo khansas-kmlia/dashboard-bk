@@ -322,14 +322,55 @@ class CounselingRecordTest extends TestCase
         $this->actingAs($psikologi)->get(route('bk.report.csv'))->assertOk();
         $this->actingAs($psikologi)->get(route('users.index'))->assertForbidden();
 
-        // 3. Staff can access general Identitas and aggregate BK reports/print WITHOUT any medical/case details
+        // 3. Staff can input new counseling cases, manage Identitas & view aggregate reports,
+        //    but CANNOT view back ANY case overview or detail (not even the record Staff just created)
         $this->actingAs($staff)->get(route('bk.identitas'))->assertOk();
+        $this->actingAs($staff)
+            ->get(route('bk.create'))
+            ->assertOk()
+            ->assertSee('Kembali ke Dashboard')
+            ->assertDontSee('Lihat Rekap Kasus');
+
+        $staffStoreResponse = $this->actingAs($staff)->post(route('bk.store'), [
+            'student_name' => 'Taruna Diinput Staff',
+            'student_id_number' => '99887766',
+            'student_class' => 'Siber',
+            'student_grade' => 'Muda',
+            'gender' => 'L',
+            'homeroom_teacher' => 'Taruna',
+            'case_category' => CaseCategory::Akademik->value,
+            'case_title' => 'Kasus Rahasia Input Staff',
+            'problem_description' => 'Deskripsi Masalah Diinput Staff',
+            'severity' => CaseSeverity::Medium->value,
+            'handling_action' => 'Penanganan Awal Diinput Staff',
+            'follow_up' => 'Rencana Lanjutan Diinput Staff',
+            'status' => CaseStatus::Monitoring->value,
+            'counseling_date' => '2026-11-18',
+            'counseling_summary' => 'Kesimpulan Rahasia Input Staff',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
+        ]);
+        $staffStoreResponse->assertRedirect(route('bk.create'));
+        $staffStoreResponse->assertSessionHas('success');
+        $this->assertStringNotContainsString('Taruna Diinput Staff', (string) session('success'));
+
+        $staffCreatedRecord = CounselingRecord::where('student_id_number', '99887766')->firstOrFail();
+
         $this->actingAs($staff)->get(route('bk.index'))->assertForbidden();
         $this->actingAs($staff)->get(route('bk.show', $record))->assertForbidden();
-        $this->actingAs($staff)->get(route('bk.print', $record))->assertForbidden();
-        $this->actingAs($staff)->get(route('bk.create'))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.show', $staffCreatedRecord))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.edit', $staffCreatedRecord))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.print', $staffCreatedRecord))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.download', $staffCreatedRecord))->assertForbidden();
         $this->actingAs($staff)->get(route('bk.report.csv'))->assertForbidden();
         $this->actingAs($staff)->get(route('users.index'))->assertForbidden();
+
+        $this->actingAs($staff)
+            ->get(route('bk.dashboard'))
+            ->assertOk()
+            ->assertSee('Catat Kasus Baru')
+            ->assertDontSee('Taruna Diinput Staff')
+            ->assertDontSee('Kasus Rahasia Input Staff')
+            ->assertDontSee('Kesimpulan Rahasia Input Staff');
 
         $this->actingAs($staff)
             ->get(route('bk.report'))
@@ -337,6 +378,8 @@ class CounselingRecordTest extends TestCase
             ->assertDontSee($record->student_name)
             ->assertDontSee($record->case_title)
             ->assertDontSee($record->counseling_summary)
+            ->assertDontSee('Taruna Diinput Staff')
+            ->assertDontSee('Kasus Rahasia Input Staff')
             ->assertDontSee('Contoh Kasus Periode Ini')
             ->assertDontSee('Daftar Rincian Kasus');
 
@@ -346,6 +389,7 @@ class CounselingRecordTest extends TestCase
             ->assertDontSee($record->student_name)
             ->assertDontSee($record->case_title)
             ->assertDontSee($record->counseling_summary)
+            ->assertDontSee('Taruna Diinput Staff')
             ->assertDontSee('Daftar Rincian Kasus');
 
         // 4. Kepala Unit Bimbingan Konseling can ONLY access general aggregate report, NEVER cases or print
@@ -693,12 +737,27 @@ class CounselingRecordTest extends TestCase
 
         $psychologistItem = PsychologistItem::where('name', 'Dr. Maya Puspita, M.Psi.')->firstOrFail();
 
-        // Index shows Edit link and edit page loads cleanly
+        // Index shows Edit link and clean labels without the word "Master"
         $this->actingAs($superAdmin)
             ->get(route('psychologists.index'))
             ->assertOk()
+            ->assertSee('Pilihan Psikolog')
+            ->assertDontSee('Master')
             ->assertSee(route('psychologists.edit', $psychologistItem))
             ->assertDontSee('Asisten Psikolog</option>', false);
+
+        $this->actingAs($superAdmin)
+            ->get(route('prodi.index'))
+            ->assertOk()
+            ->assertSee('Pilihan Prodi')
+            ->assertDontSee('Master Prodi')
+            ->assertDontSee('Master Pilihan');
+
+        $this->actingAs($superAdmin)
+            ->get(route('statuses.index'))
+            ->assertOk()
+            ->assertSee('Status Penanganan')
+            ->assertDontSee('Master Status');
 
         $this->actingAs($superAdmin)
             ->get(route('psychologists.edit', $psychologistItem))

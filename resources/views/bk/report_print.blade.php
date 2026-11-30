@@ -10,8 +10,8 @@
         $activePrintPeriod = $periodType ?? 'bulanan';
     @endphp
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-3.5 no-print">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="space-y-1">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div class="space-y-1 min-w-0">
                 <a href="{{ route('bk.report', [
                         'period_type' => $activePrintPeriod,
                         'month' => $selectedMonth ?? now()->format('Y-m'),
@@ -38,12 +38,41 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button"
+                        id="btn-toggle-print-editor"
+                        data-editor-enabled="1"
+                        onclick="togglePrintEditMode()"
+                        class="h-9 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer">
+                    <span data-editor-toggle-label>Mode Edit: Aktif</span>
+                </button>
+
+                <button type="button"
+                        onclick="window.location.reload()"
+                        class="h-9 inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer">
+                    <span>Reset Isi</span>
+                </button>
+
+                <div class="h-9 inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5">
+                    <select id="period-preview-download-format"
+                            aria-label="Format download pratinjau laporan BK"
+                            class="h-full rounded-l-lg bg-transparent px-2.5 text-xs font-semibold text-emerald-800 focus:outline-none cursor-pointer">
+                        <option value="pdf">PDF (.pdf)</option>
+                        <option value="docx">Word (.docx)</option>
+                    </select>
+                    <button type="button"
+                            id="btn-download-period-preview"
+                            onclick="downloadPeriodPreviewDocument()"
+                            class="h-full inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-500 transition-colors cursor-pointer">
+                        <span>Download</span>
+                    </button>
+                </div>
+
                 <button type="button"
                         id="btn-print-period-official"
                         onclick="triggerOfficialPeriodPrint()"
-                        class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-sky-500 transition-colors cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        class="h-9 inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white shadow-xs hover:bg-sky-500 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
                     </svg>
                     <span>{{ $activeLog ? 'Cetak Ulang (Nomor Baru)' : 'Cetak Laporan (' . ($periodTypeLabel ?? 'Per Bulan') . ')' }}</span>
@@ -66,19 +95,19 @@
 
             <input type="hidden" name="period_type" id="print_period_type" value="{{ $activePrintPeriod }}">
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+            <div class="flex flex-col md:flex-row items-stretch md:items-end gap-2.5">
                 @if ($activePrintPeriod === 'bulanan')
-                    <div class="lg:col-span-4">
+                    <div class="w-full md:w-52 shrink-0">
                         <label for="print_month" class="block text-[11px] font-bold text-slate-600 mb-1">Bulan &amp; Tahun</label>
                         <input type="month" name="month" id="print_month" value="{{ $selectedMonth ?? now()->format('Y-m') }}" onchange="this.form.submit()"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900">
+                               class="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900">
                     </div>
                 @else
                     <input type="hidden" name="month" value="{{ $selectedMonth ?? now()->format('Y-m') }}">
-                    <div class="lg:col-span-2">
+                    <div class="w-full md:w-28 shrink-0">
                         <label for="print_year" class="block text-[11px] font-bold text-slate-600 mb-1">Tahun</label>
                         <select name="year" id="print_year" onchange="this.form.submit()"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900">
+                                class="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900">
                             @foreach (($availableYears ?? [now()->year]) as $yr)
                                 <option value="{{ $yr }}" @selected((int) ($selectedYear ?? now()->year) === (int) $yr)>{{ $yr }}</option>
                             @endforeach
@@ -87,10 +116,10 @@
                 @endif
 
                 @if ($activePrintPeriod === 'triwulan')
-                    <div class="lg:col-span-3">
+                    <div class="w-full md:w-52 shrink-0">
                         <label for="print_quarter" class="block text-[11px] font-bold text-slate-600 mb-1">Triwulan</label>
                         <select name="quarter" id="print_quarter" onchange="this.form.submit()"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900">
+                                class="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900">
                             <option value="1" @selected((int) ($selectedQuarter ?? 1) === 1)>Triwulan I (Jan - Mar)</option>
                             <option value="2" @selected((int) ($selectedQuarter ?? 1) === 2)>Triwulan II (Apr - Jun)</option>
                             <option value="3" @selected((int) ($selectedQuarter ?? 1) === 3)>Triwulan III (Jul - Sep)</option>
@@ -98,20 +127,20 @@
                         </select>
                     </div>
                 @elseif ($activePrintPeriod === 'semester')
-                    <div class="lg:col-span-3">
+                    <div class="w-full md:w-52 shrink-0">
                         <label for="print_semester" class="block text-[11px] font-bold text-slate-600 mb-1">Semester</label>
                         <select name="semester" id="print_semester" onchange="this.form.submit()"
-                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900">
+                                class="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900">
                             <option value="1" @selected((int) ($selectedSemester ?? 1) === 1)>Semester I (Jan - Jun)</option>
                             <option value="2" @selected((int) ($selectedSemester ?? 1) === 2)>Semester II (Jul - Des)</option>
                         </select>
                     </div>
                 @endif
 
-                <div class="lg:col-span-5">
+                <div class="w-full md:flex-1 min-w-[180px]">
                     <label for="print_category" class="block text-[11px] font-bold text-slate-600 mb-1">Filter Kategori</label>
                     <select name="category" id="print_category" onchange="this.form.submit()"
-                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900">
+                            class="w-full h-9 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900">
                         <option value="">-- Semua Kategori --</option>
                         @foreach (($categories ?? collect()) as $cat)
                             <option value="{{ $cat->value }}" @selected(($selectedCategory ?? '') === $cat->value)>
@@ -121,61 +150,28 @@
                     </select>
                 </div>
 
-                <div class="lg:col-span-2">
+                <div class="w-full md:w-auto shrink-0">
                     <button type="submit"
-                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+                            class="w-full md:w-auto h-9 rounded-xl border border-slate-300 bg-slate-50 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
                         Terapkan
                     </button>
                 </div>
             </div>
         </form>
 
-        <!-- Kontrol Edit Pratinjau Sesuai Hak Akses Role -->
-        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-            <div class="text-[11px] text-slate-600">
-                <strong class="text-sky-700">Hak Edit Akun ({{ auth()->user()?->role->label() }}):</strong>
-                @if ($canViewCaseDetails ?? auth()->user()?->canAccessRekap())
-                    <span>Klik langsung teks atau sel tabel pada laporan (termasuk daftar rincian kasus) untuk mengedit sebelum dicetak.</span>
-                @else
-                    <span>Klik langsung teks atau sel statistik agregat pada laporan untuk mengedit sebelum dicetak (tanpa akses rincian rekam medis/konseling).</span>
-                @endif
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button type="button"
-                        id="btn-toggle-print-editor"
-                        data-editor-enabled="1"
-                        onclick="togglePrintEditMode()"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer">
-                    <span data-editor-toggle-label>Mode Edit: Aktif</span>
-                </button>
-
-                <button type="button"
-                        onclick="window.location.reload()"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer">
-                    <span>Reset Isi</span>
-                </button>
-
-                <div class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5">
-                    <select id="period-preview-download-format"
-                            aria-label="Format download pratinjau laporan BK"
-                            class="rounded-l-lg bg-transparent px-2.5 py-1.5 text-xs font-semibold text-emerald-800 focus:outline-none cursor-pointer">
-                        <option value="pdf">PDF (.pdf)</option>
-                        <option value="docx">Word (.docx)</option>
-                    </select>
-                    <button type="button"
-                            id="btn-download-period-preview"
-                            onclick="downloadPeriodPreviewDocument()"
-                            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 transition-colors cursor-pointer">
-                        <span>Download</span>
-                    </button>
-                </div>
-            </div>
+        <!-- Keterangan Hak Edit Role -->
+        <div class="pt-2.5 border-t border-slate-100 text-[11px] text-slate-600">
+            <strong class="text-sky-700">Hak Edit Akun ({{ auth()->user()?->role->label() }}):</strong>
+            @if ($canViewCaseDetails ?? auth()->user()?->canAccessRekap())
+                <span>Klik langsung teks atau sel tabel pada laporan (termasuk daftar rincian kasus) untuk mengedit sebelum dicetak atau didownload.</span>
+            @else
+                <span>Klik langsung teks atau sel statistik agregat pada laporan untuk mengedit sebelum dicetak atau didownload (tanpa akses rincian rekam medis/konseling).</span>
+            @endif
         </div>
     </div>
 
     <!-- A4 Paper Preview & Print Sheet -->
-    <div class="max-w-[210mm] mx-auto bg-white rounded-2xl border border-slate-200/80 shadow-sm px-10 py-10 sm:px-14 sm:py-12 print-sheet">
+    <div class="max-w-[210mm] mx-auto bg-white rounded-2xl border border-slate-200/80 shadow-sm px-6 py-8 sm:px-14 sm:py-12 overflow-x-auto print:overflow-visible print-sheet">
         @include('bk._official_period_report_sheet', [
             'editablePreview' => true,
         ])

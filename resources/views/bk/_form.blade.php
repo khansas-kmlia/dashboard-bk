@@ -274,7 +274,7 @@
                             @endforeach
                         </select>
                         <p class="text-[11px] text-slate-500 mt-1">
-                            Diambil dari Master Psikolog (psikolog yang sudah dipilih di atas otomatis tidak muncul di sini).
+                            Diambil dari daftar Pilihan Psikolog (psikolog yang sudah dipilih di atas otomatis tidak muncul di sini).
                         </p>
                     </div>
                 </div>
@@ -547,7 +547,7 @@
             Pastikan seluruh kolom bertanda bintang (<span class="text-rose-500 font-bold">*</span>) telah terisi dengan benar sebelum menyimpan data.
         </p>
         <div class="flex items-center justify-end gap-3 shrink-0">
-            <a href="{{ $isEdit ? route('bk.show', $record) : route('bk.index') }}"
+            <a href="{{ $isEdit ? route('bk.show', $record) : (auth()->user()?->canAccessRekap() ? route('bk.index') : route('bk.dashboard')) }}"
                class="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
                 Batal
             </a>
