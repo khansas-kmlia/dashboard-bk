@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 class CounselingRecord extends Model
@@ -76,13 +77,26 @@ class CounselingRecord extends Model
     }
 
     /**
+     * Get the print logs generated for this counseling record.
+     *
+     * @return HasMany<ReportPrintLog, $this>
+     */
+    public function printLogs(): HasMany
+    {
+        return $this->hasMany(ReportPrintLog::class)->orderByDesc('printed_at')->orderByDesc('id');
+    }
+
+    /**
      * Boot the model to automatically generate a unique case_code when creating.
      */
     protected static function booted(): void
     {
         static::creating(function (CounselingRecord $record): void {
+            if (empty($record->incident_date) && ! empty($record->counseling_date)) {
+                $record->incident_date = $record->counseling_date;
+            }
             if (empty($record->case_code)) {
-                $datePart = ($record->incident_date instanceof Carbon ? $record->incident_date : Carbon::now())->format('Ym');
+                $datePart = ($record->counseling_date instanceof Carbon ? $record->counseling_date : Carbon::now())->format('Ym');
                 $randomPart = strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
                 $record->case_code = "BK-{$datePart}-{$randomPart}";
             }
@@ -93,14 +107,12 @@ class CounselingRecord extends Model
      * Scope a query to filter counseling records based on search parameters.
      *
      * @param  Builder<CounselingRecord>  $query
-     * @param  array{search?: string|null, category?: string|null, date?: string|null, month?: string|null, status?: string|null, severity?: string|null, class?: string|null, date_field?: string|null}  $filters
+     * @param  array{search?: string|null, category?: string|null, date?: string|null, month?: string|null, status?: string|null, severity?: string|null, class?: string|null, grade?: string|null}  $filters
      * @return Builder<CounselingRecord>
      */
     public function scopeFilter(Builder $query, array $filters): Builder
     {
-        $dateColumn = ($filters['date_field'] ?? 'incident_date') === 'counseling_date'
-            ? 'counseling_date'
-            : 'incident_date';
+        $dateColumn = 'counseling_date';
 
         if (! empty($filters['search'])) {
             $search = trim((string) $filters['search']);

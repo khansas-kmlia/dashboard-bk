@@ -17,13 +17,37 @@
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ route('bk.print', $record) }}"
+               class="inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors">
+                <span>Pratinjau Surat BK</span>
+            </a>
+
+            <div class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5">
+                <select id="case-download-format"
+                        aria-label="Format download surat kasus"
+                        class="rounded-l-lg bg-transparent px-2.5 py-1.5 text-xs font-semibold text-emerald-800 focus:outline-none cursor-pointer">
+                    <option value="pdf">PDF (.pdf)</option>
+                    <option value="docx">Word (.docx)</option>
+                </select>
+                <button type="button"
+                        id="btn-download-case-document"
+                        onclick="downloadCaseDocument()"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>Download</span>
+                </button>
+            </div>
+
             <button type="button"
-                    onclick="window.print()"
+                    id="btn-cetak-laporan-bk"
+                    onclick="cetakLaporanBkResmi()"
                     class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
                 <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
                 </svg>
-                <span>Cetak Lembar Konseling</span>
+                <span>Cetak Laporan BK</span>
             </button>
 
             @if (auth()->user()?->canManageCounselingCases())
@@ -44,8 +68,8 @@
         </div>
     </div>
 
-    <!-- Main Document Card -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <!-- Main Document Card (On-Screen View) -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden no-print">
         <!-- Document Header Banner -->
         <div class="p-6 sm:p-8 border-b border-slate-200 bg-gradient-to-r from-slate-950 via-sky-950 to-slate-900 text-white">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -100,7 +124,7 @@
                             <dt class="text-xs text-slate-500">Prodi & Tingkat</dt>
                             <dd class="font-semibold text-slate-800 mt-0.5">
                                 @if ($record->student_class || $record->student_grade)
-                                    {{ $record->student_class ?: '-' }} {{ $record->student_grade ? ' &bull; Tingkat ' . $record->student_grade : '' }}
+                                    {{ $record->student_class ?: '-' }}{{ $record->student_grade ? ' • Tingkat ' . $record->student_grade : '' }}
                                 @else
                                     -
                                 @endif
@@ -119,26 +143,18 @@
                     </dl>
                 </div>
 
-                <!-- Tanggal Kejadian, Tanggal Konseling & Konselor -->
+                <!-- Tanggal Konseling & Konselor -->
                 <div class="lg:col-span-5 bg-sky-50/50 rounded-2xl p-5 border border-sky-100 flex flex-col justify-between space-y-4">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-sky-700">Linimasa Kejadian & Konseling</h3>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="bg-white rounded-xl p-3.5 border border-rose-200/80">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600 block">Tanggal Kejadian</span>
-                            <span class="text-base font-extrabold text-slate-900 mt-1 block">
-                                {{ $record->incident_date->locale('id')->translatedFormat('d F Y') }}
-                            </span>
-                        </div>
-                        <div class="bg-white rounded-xl p-3.5 border border-sky-200/80">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600 block">Tanggal Konseling</span>
-                            <span class="text-base font-extrabold text-slate-900 mt-1 block">
-                                {{ $record->counseling_date->locale('id')->translatedFormat('d F Y') }}
-                            </span>
-                        </div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-sky-700">Pelaksanaan Konseling &amp; Konselor</h3>
+                    <div class="bg-white rounded-xl p-3.5 border border-sky-200/80">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600 block">Tanggal Konseling</span>
+                        <span class="text-base font-extrabold text-slate-900 mt-1 block">
+                            {{ $record->counseling_date->locale('id')->translatedFormat('d F Y') }}
+                        </span>
                     </div>
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/80 text-xs space-y-2">
                         <div>
-                            <span class="text-slate-500 block">Psikolog Pendamping:</span>
+                            <span class="text-slate-500 block">Psikolog:</span>
                             <span class="font-bold text-slate-900 text-sm mt-0.5 block">{{ $record->counselor_name }}</span>
                         </div>
                         @if ($record->assistant_psychologist_name)
@@ -235,6 +251,34 @@
         </div>
     </div>
 
+    <!-- Info Nomor Surat Cetak Berikutnya & Riwayat Cetak -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-bold text-slate-900">Informasi Penomoran Surat Laporan BK</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Nomor surat otomatis dihitung berdasarkan jumlah cetak bulan berjalan (<strong id="info-next-number" class="font-mono text-sky-700">{{ $nextPrintPreview['letter_number'] }}</strong>), dan tanggal tanda tangan diisi otomatis real-time saat dicetak.
+                </p>
+            </div>
+            @if ($latestPrintLog)
+                <span class="inline-flex items-center rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 shrink-0">
+                    Terakhir dicetak: <strong class="ml-1 font-mono">{{ $latestPrintLog->letter_number }}</strong> ({{ $latestPrintLog->printed_at->locale('id')->translatedFormat('d M Y H:i') }})
+                </span>
+            @endif
+        </div>
+    </div>
+
+    <!-- Printable Official STIN BK Report Layout (Rendered Automatically on Print) -->
+    <div class="print-only">
+        @include('bk._official_report_sheet', [
+            'record' => $record,
+            'activeLog' => null,
+            'nextPrintPreview' => $nextPrintPreview,
+            'signatureDate' => $signatureDate,
+            'headOfUnitName' => $headOfUnitName ?? null,
+        ])
+    </div>
+
     <!-- Riwayat Kasus Lain dari Siswa Ini -->
     @if ($studentHistory->isNotEmpty())
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 no-print">
@@ -250,7 +294,7 @@
                                 <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $history->case_category->badgeClasses() }}">
                                     {{ $history->case_category->value }}
                                 </span>
-                                <span class="text-xs text-slate-500">{{ $history->incident_date->locale('id')->translatedFormat('d M Y') }}</span>
+                                <span class="text-xs text-slate-500">{{ $history->counseling_date->locale('id')->translatedFormat('d M Y') }}</span>
                             </div>
                             <p class="font-semibold text-slate-900 mt-1">{{ $history->case_title }}</p>
                         </div>
@@ -263,5 +307,126 @@
         </div>
     @endif
 </div>
+
+<script>
+    function toRomanMonthCase(monthNumber) {
+        const romans = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+        return romans[monthNumber] || 'I';
+    }
+
+    function getRealtimeClientCalendar() {
+        const now = new Date();
+        return {
+            client_year: now.getFullYear(),
+            client_month: now.getMonth() + 1,
+            client_day: now.getDate(),
+            month_roman: toRomanMonthCase(now.getMonth() + 1),
+        };
+    }
+
+    function formatRealTimeIndonesianDate() {
+        return new Intl.DateTimeFormat('id-ID', {
+            day: '2-digit',
+            month: 'long',
+            year: 'numeric'
+        }).format(new Date());
+    }
+
+    function syncRealtimePrintDate(overrideText) {
+        const dateText = overrideText || formatRealTimeIndonesianDate();
+        document.querySelectorAll('[data-print-signature-date]').forEach((el) => {
+            el.textContent = dateText;
+        });
+    }
+
+    function syncRealtimeCaseLetterPreview() {
+        const cal = getRealtimeClientCalendar();
+        const suffixPattern = /\/[IVX]+\/\d{4}$/;
+        const replacementSuffix = `/${cal.month_roman}/${cal.client_year}`;
+
+        document.querySelectorAll('[data-print-letter-number]').forEach((el) => {
+            if (suffixPattern.test(el.textContent.trim())) {
+                el.textContent = el.textContent.trim().replace(suffixPattern, replacementSuffix);
+            }
+        });
+
+        const nextInfo = document.getElementById('info-next-number');
+        if (nextInfo && suffixPattern.test(nextInfo.textContent.trim())) {
+            nextInfo.textContent = nextInfo.textContent.trim().replace(suffixPattern, replacementSuffix);
+        }
+
+        syncRealtimePrintDate();
+    }
+
+    function downloadCaseDocument() {
+        const format = document.getElementById('case-download-format')?.value || 'pdf';
+        const cal = getRealtimeClientCalendar();
+        const qs = new URLSearchParams({
+            format: format,
+            client_year: String(cal.client_year),
+            client_month: String(cal.client_month),
+            client_day: String(cal.client_day),
+        });
+        window.location.href = '{{ route('bk.download', $record) }}' + '?' + qs.toString();
+    }
+
+    async function cetakLaporanBkResmi() {
+        const btn = document.getElementById('btn-cetak-laporan-bk');
+        if (btn) {
+            btn.disabled = true;
+        }
+
+        const cal = getRealtimeClientCalendar();
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+            const response = await fetch('{{ route('bk.print.store', $record) }}', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({
+                    client_year: cal.client_year,
+                    client_month: cal.client_month,
+                    client_day: cal.client_day,
+                })
+            });
+
+            if (response.ok) {
+                const payload = await response.json();
+                document.querySelectorAll('[data-print-letter-number]').forEach((el) => {
+                    el.textContent = payload.letter_number;
+                });
+                syncRealtimePrintDate(payload.signature_date || formatRealTimeIndonesianDate());
+
+                const nextSeq = String((payload.monthly_sequence || 0) + 1).padStart(3, '0');
+                const nextInfo = document.getElementById('info-next-number');
+                if (nextInfo && payload.month_roman && payload.print_year) {
+                    nextInfo.textContent = `R/KONSELING-${nextSeq}/UBK/${payload.month_roman}/${payload.print_year}`;
+                }
+            } else {
+                syncRealtimeCaseLetterPreview();
+            }
+        } catch (e) {
+            syncRealtimeCaseLetterPreview();
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+            }
+        }
+
+        window.print();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        syncRealtimeCaseLetterPreview();
+    });
+
+    window.addEventListener('beforeprint', () => {
+        syncRealtimeCaseLetterPreview();
+    });
+</script>
 @endsection
 

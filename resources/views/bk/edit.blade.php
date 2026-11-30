@@ -18,7 +18,7 @@
                     <h1 class="text-lg font-extrabold text-slate-900">Perbarui Data Kasus & Konseling</h1>
                     <span class="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg">{{ $record->case_code }}</span>
                 </div>
-                <p class="text-xs text-slate-500">Nama: <strong>{{ $record->student_name }}</strong> ({{ $record->homeroom_teacher }}{{ $record->student_class ? ' &bull; ' . $record->student_class : '' }}{{ $record->student_grade ? ' (' . $record->student_grade . ')' : '' }} &bull; NIT: {{ $record->student_id_number }})</p>
+                <p class="text-xs text-slate-500">Nama: <strong>{{ $record->student_name }}</strong> ({{ $record->homeroom_teacher }}{{ $record->student_class ? ' • ' . $record->student_class : '' }}{{ $record->student_grade ? ' (' . $record->student_grade . ')' : '' }} &bull; NIT: {{ $record->student_id_number }})</p>
             </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">

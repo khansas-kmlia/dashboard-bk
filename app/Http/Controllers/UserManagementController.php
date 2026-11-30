@@ -34,11 +34,12 @@ class UserManagementController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'nip' => ['required', 'string', 'max:50', 'unique:users,nip'],
             'role' => ['required', Rule::enum(UserRole::class)],
             'password' => ['required', 'string', 'min:6'],
         ], [
-            'email.unique' => 'Alamat email ini sudah digunakan oleh akun lain.',
+            'nip.required' => 'NIP wajib diisi.',
+            'nip.unique' => 'NIP ini sudah digunakan oleh akun lain.',
             'password.min' => 'Kata sandi minimal 6 karakter.',
         ]);
 
@@ -56,14 +57,17 @@ class UserManagementController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'nip' => ['required', 'string', 'max:50', Rule::unique('users', 'nip')->ignore($user->id)],
             'role' => ['required', Rule::enum(UserRole::class)],
             'password' => ['nullable', 'string', 'min:6'],
+        ], [
+            'nip.required' => 'NIP wajib diisi.',
+            'nip.unique' => 'NIP ini sudah digunakan oleh akun lain.',
         ]);
 
         $updateData = [
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'nip' => $validated['nip'],
             'role' => $validated['role'],
         ];
 
@@ -97,4 +101,3 @@ class UserManagementController extends Controller
             ->with('success', "Akun pengguna {$userName} berhasil dihapus.");
     }
 }
-

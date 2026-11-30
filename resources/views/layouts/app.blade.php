@@ -15,6 +15,44 @@
     @else
         <script src="https://cdn.tailwindcss.com"></script>
     @endif
+
+    <style>
+        .print-only {
+            display: none;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 18mm 20mm 18mm 20mm;
+            }
+
+            body {
+                background: #ffffff !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .print-only {
+                display: block !important;
+            }
+
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            .print-sheet {
+                max-width: 100% !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                border-radius: 0 !important;
+            }
+        }
+    </style>
 </head>
 <body class="h-full font-sans text-slate-800 antialiased selection:bg-sky-500 selection:text-white">
     @php
@@ -158,26 +196,28 @@
                     </nav>
                 </div>
 
-                <!-- Filter Cepat Kategori Case di Sidebar -->
-                <div>
-                    <div class="flex items-center justify-between px-3 mb-2.5">
-                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pintasan Kategori Case</p>
-                        @if ($currentUser?->canManageCounselingCases())
-                            <a href="{{ route('categories.index') }}" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300">
-                                Kelola &rarr;
-                            </a>
-                        @endif
+                <!-- Filter Cepat Kategori Case di Sidebar (KHUSUS Psikologi) -->
+                @if ($currentUser?->canAccessRekap())
+                    <div>
+                        <div class="flex items-center justify-between px-3 mb-2.5">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pintasan Kategori Case</p>
+                            @if ($currentUser?->canManageCounselingCases())
+                                <a href="{{ route('categories.index') }}" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300">
+                                    Kelola &rarr;
+                                </a>
+                            @endif
+                        </div>
+                        <div class="space-y-1">
+                            @foreach (\App\Models\CaseCategoryItem::allResolved() as $cat)
+                                <a href="{{ route('bk.index', ['category' => $cat->value]) }}"
+                                   class="flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request('category') === $cat->value ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200' }}">
+                                    <span class="truncate">{{ $cat->value }}</span>
+                                    <span class="w-2 h-2 rounded-full {{ $cat->barColorClass() }} shrink-0"></span>
+                                </a>
+                            @endforeach
+                        </div>
                     </div>
-                    <div class="space-y-1">
-                        @foreach (\App\Models\CaseCategoryItem::allResolved() as $cat)
-                            <a href="{{ route('bk.index', ['category' => $cat->value]) }}"
-                               class="flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request('category') === $cat->value ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200' }}">
-                                <span class="truncate">{{ $cat->value }}</span>
-                                <span class="w-2 h-2 rounded-full {{ $cat->barColorClass() }} shrink-0"></span>
-                            </a>
-                        @endforeach
-                    </div>
-                </div>
+                @endif
             </div>
 
             <!-- Logged-in User Profile & Logout in Sidebar Footer -->
@@ -229,20 +269,22 @@
                     </div>
                 </div>
 
-                <!-- Right Topbar: Quick Search & Interactive User Profile Dropdown -->
+                <!-- Right Topbar: Quick Search (Psikologi Only) & Interactive User Profile Dropdown -->
                 <div class="flex items-center gap-3 shrink-0">
-                    <form action="{{ route('bk.index') }}" method="GET" class="hidden xl:block">
-                        <div class="relative">
-                            <input type="text"
-                                   name="search"
-                                   value="{{ request('search') }}"
-                                   placeholder="Cari cepat nama / NIT..."
-                                   class="w-60 rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
-                            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                            </svg>
-                        </div>
-                    </form>
+                    @if ($currentUser?->canAccessRekap())
+                        <form action="{{ route('bk.index') }}" method="GET" class="hidden xl:block">
+                            <div class="relative">
+                                <input type="text"
+                                       name="search"
+                                       value="{{ request('search') }}"
+                                       placeholder="Cari cepat nama / NIT..."
+                                       class="w-60 rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                                </svg>
+                            </div>
+                        </form>
+                    @endif
 
                     @if ($currentUser)
                         <div class="relative" id="profile-dropdown-container">
@@ -268,7 +310,7 @@
                                  class="hidden absolute right-0 mt-2 w-72 rounded-2xl bg-white shadow-xl border border-slate-200/90 py-2 z-50">
                                 <div class="px-4 py-3 border-b border-slate-100">
                                     <p class="text-xs font-bold text-slate-900">{{ $currentUser->name }}</p>
-                                    <p class="text-[11px] font-mono text-slate-500 truncate mt-0.5">{{ $currentUser->email }}</p>
+                                    <p class="text-[11px] font-mono text-slate-500 truncate mt-0.5">NIP: {{ $currentUser->nip ?: '-' }}</p>
                                     <div class="mt-2">
                                         <span class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset {{ $currentUser->role->badgeClasses() }}">
                                             Role: {{ $currentUser->role->label() }}

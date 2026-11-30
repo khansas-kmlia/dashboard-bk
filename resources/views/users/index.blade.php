@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page_title', 'Manajemen Akun & Hak Akses Pengguna')
-@section('page_subtitle', 'Khusus Super Admin: Kelola akun login dan pembagian hak akses Super Admin, Psikologi, Staff, dan Atasan')
+@section('page_subtitle', 'Khusus Super Admin: Kelola akun login (berbasis NIP) dan hak akses Super Admin, Psikologi, Staff, dan Kepala Unit Bimbingan Konseling')
 
 @section('content')
 <div class="space-y-6">
@@ -26,7 +26,7 @@
     <!-- Form Tambah Akun Baru -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
         <h2 class="text-base font-bold text-slate-900">Tambah Akun Pengguna Baru</h2>
-        <p class="text-xs text-slate-500 mt-0.5">Buat akun baru dan tentukan hak aksesnya sesuai struktur organisasi sekolah</p>
+        <p class="text-xs text-slate-500 mt-0.5">Buat akun baru menggunakan NIP dan tentukan hak aksesnya sesuai struktur organisasi</p>
 
         @if ($errors->any())
             <div class="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800">
@@ -47,9 +47,9 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Email Login <span class="text-rose-500">*</span></label>
-                <input type="email" name="email" required value="{{ old('email') }}" placeholder="user@bk.sch.id"
-                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none">
+                <label class="block text-xs font-bold text-slate-700 mb-1">NIP Login <span class="text-rose-500">*</span></label>
+                <input type="text" name="nip" required value="{{ old('nip') }}" placeholder="Contoh: 198501012010011001"
+                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:border-sky-500 focus:outline-none">
             </div>
 
             <div>
@@ -80,7 +80,7 @@
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200/80 bg-slate-50/50">
             <h3 class="text-base font-bold text-slate-900">Daftar Akun Pengguna Sistem ({{ $users->count() }} Akun)</h3>
-            <p class="text-xs text-slate-500">Anda dapat langsung mengubah nama, email, role hak akses, atau mereset kata sandi pengguna</p>
+            <p class="text-xs text-slate-500">Anda dapat langsung mengubah nama, NIP, role hak akses, atau mereset kata sandi pengguna</p>
         </div>
 
         <div class="overflow-x-auto">
@@ -88,7 +88,7 @@
                 <thead class="bg-slate-50 font-bold uppercase tracking-wider text-slate-500">
                     <tr>
                         <th class="py-3 pl-6 pr-3">Nama Pengguna</th>
-                        <th class="px-3 py-3">Alamat Email</th>
+                        <th class="px-3 py-3">NIP</th>
                         <th class="px-3 py-3">Role / Hak Akses</th>
                         <th class="px-3 py-3">Password Baru (Opsional)</th>
                         <th class="py-3 pl-3 pr-6 text-right">Aksi</th>
@@ -102,7 +102,7 @@
                                        class="w-full min-w-[180px] rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-900">
                             </td>
                             <td class="px-3 py-3">
-                                <input type="email" name="email" form="update-user-{{ $userItem->id }}" value="{{ $userItem->email }}" required
+                                <input type="text" name="nip" form="update-user-{{ $userItem->id }}" value="{{ $userItem->nip }}" required
                                        class="w-48 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-800">
                             </td>
                             <td class="px-3 py-3">
@@ -149,4 +149,3 @@
     </div>
 </div>
 @endsection
-

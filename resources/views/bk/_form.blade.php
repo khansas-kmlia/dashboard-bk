@@ -252,8 +252,11 @@
                             Pilihan Asisten Psikolog
                         </label>
                         @php
-                            $assistantList = $assistantPsychologists ?? \App\Models\PsychologistItem::assistantNames();
+                            $assistantList = $assistantPsychologists ?? \App\Models\PsychologistItem::names();
                             $selectedAssistant = old('assistant_psychologist_name', $record->assistant_psychologist_name ?? '');
+                            if ($selectedAssistant === $selectedCounselor) {
+                                $selectedAssistant = '';
+                            }
                             if ($selectedAssistant !== '' && ! in_array($selectedAssistant, $assistantList, true)) {
                                 $assistantList[] = $selectedAssistant;
                             }
@@ -263,32 +266,37 @@
                                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                             <option value="">-- Pilih Asisten Psikolog (Opsional) --</option>
                             @foreach ($assistantList as $assistantName)
-                                <option value="{{ $assistantName }}" @selected($selectedAssistant === $assistantName)>
-                                    {{ $assistantName }}
-                                </option>
+                                @if ($assistantName !== $selectedCounselor)
+                                    <option value="{{ $assistantName }}" @selected($selectedAssistant === $assistantName)>
+                                        {{ $assistantName }}
+                                    </option>
+                                @endif
                             @endforeach
                         </select>
+                        <p class="text-[11px] text-slate-500 mt-1">
+                            Diambil dari Master Psikolog (psikolog yang sudah dipilih di atas otomatis tidak muncul di sini).
+                        </p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Card 3: Masalah / Case & Tanggal Kejadian (Left Mid - 6 cols) -->
+        <!-- Card 3: Masalah / Case (Left Mid - 6 cols) -->
         <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between">
             <div>
                 <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
                     <div class="flex items-center gap-3">
                         <span class="w-8 h-8 rounded-xl bg-rose-600 text-white font-bold text-sm flex items-center justify-center shrink-0">3</span>
                         <div>
-                            <h2 class="text-base font-bold text-slate-900">Masalah / Case & Tanggal Kejadian</h2>
-                            <p class="text-xs text-slate-500">Kategori permasalahan, urgensi, tanggal kejadian & kronologi</p>
+                            <h2 class="text-base font-bold text-slate-900">Masalah / Case</h2>
+                            <p class="text-xs text-slate-500">Kategori permasalahan, urgensi &amp; kronologi</p>
                         </div>
                     </div>
                     <span class="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg">Bagian 3 / 7</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
-                    <div class="sm:col-span-2">
+                    <div>
                         <label for="case_category" class="block text-xs font-bold text-slate-700 mb-1.5">
                             Kategori Case / Masalah <span class="text-rose-500">*</span>
                         </label>
@@ -306,18 +314,6 @@
                                 </option>
                             @endforeach
                         </select>
-                    </div>
-
-                    <div>
-                        <label for="incident_date" class="block text-xs font-bold text-slate-700 mb-1.5">
-                            Tanggal Kejadian <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="date"
-                               name="incident_date"
-                               id="incident_date"
-                               required
-                               value="{{ old('incident_date', isset($record) ? $record->incident_date->format('Y-m-d') : now()->format('Y-m-d')) }}"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     </div>
 
                     <div>
@@ -348,19 +344,19 @@
                                id="case_title"
                                required
                                value="{{ old('case_title', $record->case_title ?? '') }}"
-                               placeholder="Contoh: Terlambat hadir sekolah 4 kali berturut-turut pada jam pertama"
+                               placeholder="Contoh: Kesulitan penyesuaian jadwal dan target studi"
                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     </div>
 
                     <div class="sm:col-span-2">
                         <label for="problem_description" class="block text-xs font-bold text-slate-700 mb-1.5">
-                            Deskripsi Masalah / Kronologi Kejadian <span class="text-rose-500">*</span>
+                            Deskripsi Masalah / Kronologi <span class="text-rose-500">*</span>
                         </label>
                         <textarea name="problem_description"
                                   id="problem_description"
                                   rows="3"
                                   required
-                                  placeholder="Uraikan kronologi kejadian, gejala, atau laporan permasalahan yang dialami..."
+                                  placeholder="Uraikan kronologi, gejala, atau laporan permasalahan yang dialami..."
                                   class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">{{ old('problem_description', $record->problem_description ?? '') }}</textarea>
                     </div>
                 </div>
@@ -740,6 +736,45 @@
                     previewGrid.appendChild(card);
                 });
             });
+        }
+        const counselorSelect = document.getElementById('counselor_name');
+        const assistantSelect = document.getElementById('assistant_psychologist_name');
+        const allPsychologists = @json(array_values($assistantList ?? \App\Models\PsychologistItem::names()));
+
+        function syncAssistantOptions() {
+            if (!counselorSelect || !assistantSelect) {
+                return;
+            }
+            const chosenCounselor = counselorSelect.value;
+            const currentAssistant = assistantSelect.value;
+
+            assistantSelect.innerHTML = '';
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = '-- Pilih Asisten Psikolog (Opsional) --';
+            assistantSelect.appendChild(defaultOpt);
+
+            allPsychologists.forEach((name) => {
+                if (name === chosenCounselor) {
+                    return;
+                }
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                if (currentAssistant && currentAssistant === name) {
+                    opt.selected = true;
+                }
+                assistantSelect.appendChild(opt);
+            });
+
+            if (currentAssistant === chosenCounselor) {
+                assistantSelect.value = '';
+            }
+        }
+
+        if (counselorSelect && assistantSelect) {
+            counselorSelect.addEventListener('change', syncAssistantOptions);
+            syncAssistantOptions();
         }
     });
 </script>

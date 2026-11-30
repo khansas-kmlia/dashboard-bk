@@ -26,13 +26,12 @@ class CounselingRecordFactory extends Factory
         $categories = CaseCategory::cases();
         $category = $this->faker->randomElement($categories);
 
-        $incidentDate = Carbon::instance($this->faker->dateTimeBetween('-2 months', 'now'));
-        $counselingDate = (clone $incidentDate)->addDays($this->faker->numberBetween(0, 4));
+        $counselingDate = Carbon::instance($this->faker->dateTimeBetween('-2 months', 'now'));
 
         $classes = ['Agen', 'Analis', 'Teknologi', 'Siber', 'Ekonomi'];
         $grades = ['Mula/Pratama', 'Muda', 'Madya', 'Utama'];
         $jabatan = $this->faker->randomElement(['Pegawai', 'Taruna']);
-        $counselors = ['Dra. Hj. Siti Nurhaliza, M.Pd.', 'Budi Santoso, S.Pd., Kons.', 'Rina Kartika, S.Psi.'];
+        $counselors = ['Bella Kissela, M. Psi., Psikolog.', 'Revina Mariska, M.Psi., Psikolog.'];
 
         return [
             'student_name' => $this->faker->name(),
@@ -46,7 +45,7 @@ class CounselingRecordFactory extends Factory
             'case_title' => 'Kasus '.$category->value,
             'problem_description' => $this->faker->paragraph(2),
             'severity' => $this->faker->randomElement(CaseSeverity::cases())->value,
-            'incident_date' => $incidentDate->format('Y-m-d'),
+            'incident_date' => $counselingDate->format('Y-m-d'),
             'handling_action' => $this->faker->paragraph(2),
             'follow_up' => $this->faker->sentence(10),
             'status' => $this->faker->randomElement(CaseStatus::cases())->value,

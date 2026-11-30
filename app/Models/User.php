@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'role', 'password'])]
+#[Fillable(['name', 'nip', 'email', 'role', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -49,7 +49,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Super Admin only: can manage user accounts.
+     * Super Admin only: can manage user accounts and master data.
      */
     public function canManageUsers(): bool
     {
@@ -57,7 +57,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Super Admin, Psikologi, Staff: can access and manage Identitas Siswa.
+     * Super Admin, Psikologi, Staff: can access and manage Identitas.
      */
     public function canAccessIdentitas(): bool
     {
@@ -65,7 +65,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Super Admin, Psikologi: full access to create/edit/delete counseling cases, handling, follow-up & summary.
+     * Super Admin & Psikologi: full access to create/edit/delete counseling cases, results, follow-up & print sheet.
      */
     public function canManageCounselingCases(): bool
     {
@@ -73,18 +73,18 @@ class User extends Authenticatable
     }
 
     /**
-     * All authenticated roles (Super Admin, Psikologi, Staff, Atasan): can access Rekap Kasus.
+     * Super Admin & Psikologi: may view all cases, counseling results, and print official sheets.
      */
     public function canAccessRekap(): bool
     {
-        return $this->hasRole(UserRole::SuperAdmin, UserRole::Psikologi, UserRole::Staff, UserRole::Atasan);
+        return $this->hasRole(UserRole::SuperAdmin, UserRole::Psikologi);
     }
 
     /**
-     * Super Admin, Psikologi, Atasan: can access Laporan Bulanan BK.
+     * Super Admin, Psikologi, Staff, Kepala Unit Bimbingan Konseling: access BK reports.
      */
     public function canAccessLaporan(): bool
     {
-        return $this->hasRole(UserRole::SuperAdmin, UserRole::Psikologi, UserRole::Atasan);
+        return $this->hasRole(UserRole::SuperAdmin, UserRole::Psikologi, UserRole::Staff, UserRole::Atasan);
     }
 }

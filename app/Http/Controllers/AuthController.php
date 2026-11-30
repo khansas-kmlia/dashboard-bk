@@ -18,22 +18,21 @@ class AuthController extends Controller
     }
 
     /**
-     * Handle an incoming authentication request.
+     * Handle an incoming authentication request using NIP and password.
      */
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'nip' => ['required', 'string'],
             'password' => ['required', 'string'],
         ], [
-            'email.required' => 'Alamat email wajib diisi.',
-            'email.email' => 'Format alamat email tidak valid.',
+            'nip.required' => 'NIP wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
         $remember = $request->boolean('remember');
 
-        if (Auth::attempt($credentials, $remember)) {
+        if (Auth::attempt(['nip' => trim($credentials['nip']), 'password' => $credentials['password']], $remember)) {
             $request->session()->regenerate();
 
             $user = $request->user();
@@ -45,9 +44,9 @@ class AuthController extends Controller
 
         return back()
             ->withErrors([
-                'email' => 'Email atau kata sandi yang Anda masukkan tidak sesuai.',
+                'nip' => 'NIP atau kata sandi yang Anda masukkan tidak sesuai.',
             ])
-            ->onlyInput('email');
+            ->onlyInput('nip');
     }
 
     /**
@@ -62,7 +61,6 @@ class AuthController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('success', 'Anda telah berhasil keluar dari sistem SI-BIKO.');
+            ->with('success', 'Anda telah berhasil keluar dari sistem C-AJI.');
     }
 }
-

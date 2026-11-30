@@ -11,9 +11,11 @@ use App\Models\CounselingRecord;
 use App\Models\Identity;
 use App\Models\ProdiItem;
 use App\Models\PsychologistItem;
+use App\Models\ReportPrintLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -23,25 +25,63 @@ class CounselingRecordTest extends TestCase
 
     public function test_dashboard_displays_counseling_records_and_monthly_summary(): void
     {
-        $user = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
 
-        CounselingRecord::factory()->create([
+        $record = CounselingRecord::factory()->create([
             'student_name' => 'Aditya Pratama Putra',
+            'case_title' => 'Konseling Rahasia Medis',
+            'counseling_summary' => 'Ringkasan sangat rahasia',
             'case_category' => CaseCategory::Kehadiran->value,
             'incident_date' => '2026-11-01',
             'counseling_date' => '2026-11-02',
         ]);
 
-        $this->actingAs($user)
+        // Psikologi sees counseling cases on dashboard and index without Tanggal Kejadian
+        $this->actingAs($psikologi)
             ->get(route('bk.dashboard'))
             ->assertStatus(200)
-            ->assertSee('Aditya Pratama Putra');
+            ->assertSee('Aditya Pratama Putra')
+            ->assertDontSee('Tgl Kejadian');
 
-        $response = $this->actingAs($user)->get(route('bk.index'));
+        $this->actingAs($psikologi)
+            ->get(route('bk.index'))
+            ->assertStatus(200)
+            ->assertSee('Aditya Pratama Putra')
+            ->assertSee(CaseCategory::Kehadiran->value)
+            ->assertDontSee('Tgl Kejadian');
 
-        $response->assertStatus(200);
-        $response->assertSee('Aditya Pratama Putra');
-        $response->assertSee(CaseCategory::Kehadiran->value);
+        $this->actingAs($psikologi)
+            ->get(route('bk.show', $record))
+            ->assertOk()
+            ->assertSee('Psikolog:')
+            ->assertDontSee('Psikolog Pendamping:');
+
+        // SuperAdmin is restored to full access across dashboard and cases
+        $this->actingAs($superAdmin)
+            ->get(route('bk.dashboard'))
+            ->assertOk()
+            ->assertSee('Aditya Pratama Putra')
+            ->assertSee('Konseling Rahasia Medis');
+
+        $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.show', $record))->assertOk();
+
+        // Staff & Kepala Unit Bimbingan Konseling MUST NOT see confidential case details
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        foreach ([$staff, $atasan] as $restrictedUser) {
+            $this->actingAs($restrictedUser)
+                ->get(route('bk.dashboard'))
+                ->assertOk()
+                ->assertDontSee('Aditya Pratama Putra')
+                ->assertDontSee('Konseling Rahasia Medis')
+                ->assertDontSee('Ringkasan sangat rahasia');
+
+            $this->actingAs($restrictedUser)->get(route('bk.index'))->assertForbidden();
+            $this->actingAs($restrictedUser)->get(route('bk.show', $record))->assertForbidden();
+        }
     }
 
     public function test_can_create_new_counseling_record(): void
@@ -60,13 +100,12 @@ class CounselingRecordTest extends TestCase
             'case_title' => 'Kesulitan adaptasi materi Matematika Peminatan',
             'problem_description' => 'Siswa mengalami kesulitan memahami konsep dasar trigonometri.',
             'severity' => CaseSeverity::Medium->value,
-            'incident_date' => '2026-11-01',
             'handling_action' => 'Konseling belajar individual dan pemberian modul pendamping.',
             'follow_up' => 'Koordinasi dengan guru mata pelajaran dan evaluasi pekan depan.',
             'status' => CaseStatus::Monitoring->value,
             'counseling_date' => '2026-11-02',
             'counseling_summary' => 'Siswa menyusun jadwal belajar harian dan siap mengikuti klinik akademik.',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
         ];
 
         $response = $this->actingAs($psikologi)->post(route('bk.store'), $payload);
@@ -102,13 +141,12 @@ class CounselingRecordTest extends TestCase
             'case_title' => 'Konseling Pengembangan Karier Pegawai',
             'problem_description' => 'Konsultasi berkala terkait rencana tugas belajar dan sertifikasi.',
             'severity' => CaseSeverity::Low->value,
-            'incident_date' => '2026-11-03',
             'handling_action' => 'Asesmen kompetensi dan penyusunan peta karier.',
             'follow_up' => 'Koordinasi dengan biro SDM.',
             'status' => CaseStatus::Resolved->value,
             'counseling_date' => '2026-11-03',
             'counseling_summary' => 'Pegawai menyepakati target pengembangan kompetensi tahunan.',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
         ];
 
         $response = $this->actingAs($psikologi)->post(route('bk.store'), $payload);
@@ -141,12 +179,11 @@ class CounselingRecordTest extends TestCase
             'case_title' => 'Terlambat apel',
             'problem_description' => 'Deskripsi',
             'severity' => CaseSeverity::Low->value,
-            'incident_date' => '2026-11-03',
             'handling_action' => 'Penanganan',
             'status' => CaseStatus::Monitoring->value,
             'counseling_date' => '2026-11-03',
             'counseling_summary' => 'Rangkuman',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
         ];
 
         $response = $this->actingAs($psikologi)->post(route('bk.store'), $payload);
@@ -155,7 +192,7 @@ class CounselingRecordTest extends TestCase
 
     public function test_can_search_by_name_category_date_and_month(): void
     {
-        $user = User::factory()->create(['role' => UserRole::Staff->value]);
+        $user = User::factory()->create(['role' => UserRole::Psikologi->value]);
 
         CounselingRecord::factory()->create([
             'student_name' => 'Bima Sakti',
@@ -202,6 +239,7 @@ class CounselingRecordTest extends TestCase
 
     public function test_monthly_report_calculates_total_cases_and_problem_variety(): void
     {
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
         $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
 
         CounselingRecord::factory()->count(2)->create([
@@ -212,6 +250,8 @@ class CounselingRecordTest extends TestCase
         ]);
 
         CounselingRecord::factory()->create([
+            'student_name' => 'Rahasia Konseli',
+            'case_title' => 'Detail Rahasia Perundungan',
             'case_category' => CaseCategory::SosialPerundungan->value,
             'incident_date' => '2026-11-02',
             'counseling_date' => '2026-11-02',
@@ -225,9 +265,11 @@ class CounselingRecordTest extends TestCase
             'counseling_date' => '2026-10-11',
         ]);
 
-        $response = $this->actingAs($atasan)->get(route('bk.report', ['month' => '2026-11']));
+        $response = $this->actingAs($psikologi)->get(route('bk.report', ['month' => '2026-11']));
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee('Rahasia Konseli')
+            ->assertDontSee('Tanggal Kejadian');
         $response->assertViewHas('reportSummary', function (array $summary): bool {
             return $summary['total_cases'] === 3
                 && $summary['active_categories_count'] === 2
@@ -235,8 +277,16 @@ class CounselingRecordTest extends TestCase
                 && $summary['monitoring_count'] === 1;
         });
 
-        $csvResponse = $this->actingAs($atasan)->get(route('bk.report.csv', ['month' => '2026-11']));
+        $csvResponse = $this->actingAs($psikologi)->get(route('bk.report.csv', ['month' => '2026-11']));
         $csvResponse->assertOk();
+
+        // Kepala Unit Bimbingan Konseling only sees aggregate summary on report, never case details or CSV export
+        $this->actingAs($atasan)
+            ->get(route('bk.report', ['month' => '2026-11']))
+            ->assertOk()
+            ->assertDontSee('Rahasia Konseli')
+            ->assertDontSee('Detail Rahasia Perundungan');
+        $this->actingAs($atasan)->get(route('bk.report.csv', ['month' => '2026-11']))->assertForbidden();
     }
 
     public function test_role_based_access_control_matches_requirements(): void
@@ -245,31 +295,65 @@ class CounselingRecordTest extends TestCase
         $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
         $staff = User::factory()->create(['role' => UserRole::Staff->value]);
         $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+        $record = CounselingRecord::factory()->create();
 
-        // 1. Super Admin can access everything including User Management
+        // 1. Super Admin has full access across all features, cases, prints, masters, and accounts
         $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.report'))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.report.print'))->assertOk();
+        $this->actingAs($superAdmin)->get(route('users.index'))->assertOk();
+        $this->actingAs($superAdmin)->get(route('categories.index'))->assertOk();
         $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk();
         $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk();
-        $this->actingAs($superAdmin)->get(route('bk.report'))->assertOk();
-        $this->actingAs($superAdmin)->get(route('users.index'))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.show', $record))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.edit', $record))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.print', $record))->assertOk();
+        $this->actingAs($superAdmin)->postJson(route('bk.print.store', $record))->assertOk();
+        $this->actingAs($superAdmin)->get(route('bk.report.csv'))->assertOk();
 
-        // 2. Psikologi can access everything EXCEPT User Management
+        // 2. Psikologi can manage cases, case sheets, periodic reports & categories (not user accounts)
         $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk();
         $this->actingAs($psikologi)->get(route('bk.index'))->assertOk();
         $this->actingAs($psikologi)->get(route('bk.create'))->assertOk();
+        $this->actingAs($psikologi)->get(route('bk.show', $record))->assertOk();
+        $this->actingAs($psikologi)->get(route('bk.edit', $record))->assertOk();
+        $this->actingAs($psikologi)->get(route('bk.print', $record))->assertOk();
         $this->actingAs($psikologi)->get(route('bk.report'))->assertOk();
+        $this->actingAs($psikologi)->get(route('bk.report.csv'))->assertOk();
         $this->actingAs($psikologi)->get(route('users.index'))->assertForbidden();
 
-        // 3. Staff can ONLY access Identitas and Rekap
+        // 3. Staff can access general Identitas and aggregate BK reports/print WITHOUT any medical/case details
         $this->actingAs($staff)->get(route('bk.identitas'))->assertOk();
-        $this->actingAs($staff)->get(route('bk.index'))->assertOk();
+        $this->actingAs($staff)->get(route('bk.index'))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.show', $record))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.print', $record))->assertForbidden();
         $this->actingAs($staff)->get(route('bk.create'))->assertForbidden();
-        $this->actingAs($staff)->get(route('bk.report'))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.report.csv'))->assertForbidden();
         $this->actingAs($staff)->get(route('users.index'))->assertForbidden();
 
-        // 4. Atasan can ONLY access Rekap and Laporan
-        $this->actingAs($atasan)->get(route('bk.index'))->assertOk();
+        $this->actingAs($staff)
+            ->get(route('bk.report'))
+            ->assertOk()
+            ->assertDontSee($record->student_name)
+            ->assertDontSee($record->case_title)
+            ->assertDontSee($record->counseling_summary)
+            ->assertDontSee('Contoh Kasus Periode Ini')
+            ->assertDontSee('Daftar Rincian Kasus');
+
+        $this->actingAs($staff)
+            ->get(route('bk.report.print'))
+            ->assertOk()
+            ->assertDontSee($record->student_name)
+            ->assertDontSee($record->case_title)
+            ->assertDontSee($record->counseling_summary)
+            ->assertDontSee('Daftar Rincian Kasus');
+
+        // 4. Kepala Unit Bimbingan Konseling can ONLY access general aggregate report, NEVER cases or print
         $this->actingAs($atasan)->get(route('bk.report'))->assertOk();
+        $this->actingAs($atasan)->get(route('bk.index'))->assertForbidden();
+        $this->actingAs($atasan)->get(route('bk.show', $record))->assertForbidden();
+        $this->actingAs($atasan)->get(route('bk.print', $record))->assertForbidden();
+        $this->actingAs($atasan)->get(route('bk.report.csv'))->assertForbidden();
         $this->actingAs($atasan)->get(route('bk.identitas'))->assertForbidden();
         $this->actingAs($atasan)->get(route('bk.create'))->assertForbidden();
         $this->actingAs($atasan)->get(route('users.index'))->assertForbidden();
@@ -277,10 +361,10 @@ class CounselingRecordTest extends TestCase
 
     public function test_admin_can_manage_case_categories_and_sync_existing_cases(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
 
         // Create a new category
-        $this->actingAs($admin)
+        $this->actingAs($psikologi)
             ->post(route('categories.store'), [
                 'name' => 'Kesehatan Mental & Emosi',
                 'color' => 'teal',
@@ -301,7 +385,7 @@ class CounselingRecordTest extends TestCase
         $category = \App\Models\CaseCategoryItem::where('name', 'Kesehatan Mental & Emosi')->firstOrFail();
 
         // Rename the category and verify existing record is automatically synchronized
-        $this->actingAs($admin)
+        $this->actingAs($psikologi)
             ->put(route('categories.update', $category), [
                 'name' => 'Psikologis & Kesehatan Mental',
                 'color' => 'purple',
@@ -544,11 +628,13 @@ class CounselingRecordTest extends TestCase
         $staff = User::factory()->create(['role' => UserRole::Staff->value]);
         $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
 
-        // 1. Rekap filters match new rules: no Basis Filter Tanggal/Bulan, Prodi has Pegawai, Status has no Terbuka
-        $this->actingAs($staff)
+        // 1. Rekap filters match new rules (Psikologi only): no Basis Filter Tanggal/Bulan, no Tanggal Kejadian, Prodi has Pegawai, Status has no Terbuka
+        $this->actingAs($psikologi)
             ->get(route('bk.index'))
             ->assertOk()
             ->assertDontSee('Basis Filter Tanggal/Bulan')
+            ->assertDontSee('Tanggal Kejadian')
+            ->assertDontSee('Tgl Kejadian')
             ->assertDontSee('Status Terbuka')
             ->assertSee('Pegawai')
             ->assertSee('Dalam Pemantauan')
@@ -596,23 +682,23 @@ class CounselingRecordTest extends TestCase
             ->delete(route('statuses.destroy', $statusItem))
             ->assertSessionHas('success');
 
-        // 4. SuperAdmin manages Master Pilihan Psikolog
+        // 4. SuperAdmin manages Master Pilihan Psikolog (every added psychologist can serve as both Psikolog & Asisten Psikolog)
         $this->actingAs($superAdmin)
             ->post(route('psychologists.store'), [
                 'name' => 'Dr. Maya Puspita, M.Psi.',
-                'status' => PsychologistItem::STATUS_PSIKOLOG,
-                'description' => 'Psikolog Klinis',
+                'status' => 'Psikolog',
+                'description' => 'Psikolog',
             ])
             ->assertRedirect(route('psychologists.index'));
 
         $psychologistItem = PsychologistItem::where('name', 'Dr. Maya Puspita, M.Psi.')->firstOrFail();
-        $this->assertSame(PsychologistItem::STATUS_PSIKOLOG, $psychologistItem->status);
 
         // Index shows Edit link and edit page loads cleanly
         $this->actingAs($superAdmin)
             ->get(route('psychologists.index'))
             ->assertOk()
-            ->assertSee(route('psychologists.edit', $psychologistItem));
+            ->assertSee(route('psychologists.edit', $psychologistItem))
+            ->assertDontSee('Asisten Psikolog</option>', false);
 
         $this->actingAs($superAdmin)
             ->get(route('psychologists.edit', $psychologistItem))
@@ -622,19 +708,20 @@ class CounselingRecordTest extends TestCase
         // Non-SuperAdmin forbidden from psychologist edit page
         $this->actingAs($psikologi)->get(route('psychologists.edit', $psychologistItem))->assertForbidden();
 
-        // Newly added psychologist shows in create form dropdown
+        // Newly added psychologist shows in create form dropdowns (both Psikolog & Asisten Psikolog)
         $this->actingAs($psikologi)
             ->get(route('bk.create'))
             ->assertOk()
-            ->assertSee('Dr. Maya Puspita, M.Psi.');
+            ->assertSee('Dr. Maya Puspita, M.Psi.')
+            ->assertDontSee('Tanggal Kejadian');
 
         // Update psychologist name syncs counseling_records
         $record2 = CounselingRecord::factory()->create(['counselor_name' => 'Dr. Maya Puspita, M.Psi.']);
         $this->actingAs($superAdmin)
             ->put(route('psychologists.update', $psychologistItem), [
                 'name' => 'Dr. Maya Puspita, M.Psi., Psikolog',
-                'status' => PsychologistItem::STATUS_PSIKOLOG,
-                'description' => 'Senior',
+                'status' => 'Psikolog',
+                'description' => 'Psikolog',
             ])
             ->assertRedirect(route('psychologists.index'));
 
@@ -690,7 +777,7 @@ class CounselingRecordTest extends TestCase
             'status' => CaseStatus::Monitoring->value,
             'counseling_date' => '2026-11-21',
             'counseling_summary' => 'Komitmen menyusun jadwal belajar.',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
         ]);
 
         $record = CounselingRecord::where('identity_id', $identity->id)->first();
@@ -703,46 +790,53 @@ class CounselingRecordTest extends TestCase
         $this->assertStringContainsString('Bpk. Prakoso', $record->parent_contact);
     }
 
-    public function test_counseling_form_sections_and_unified_master_psychologist_status_work_correctly(): void
+    public function test_counseling_form_sections_and_shared_psychologist_assistant_list_work_correctly(): void
     {
         $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
         $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
         $staff = User::factory()->create(['role' => UserRole::Staff->value]);
 
-        // Separate assistant psychologist master route no longer exists; unified under Master Pilihan Psikolog
+        // Separate assistant psychologist master route no longer exists; Master Pilihan Psikolog manages psychologists only
         $this->actingAs($superAdmin)->get('/master-asisten-psikolog')->assertNotFound();
         $this->actingAs($psikologi)->get(route('psychologists.index'))->assertForbidden();
         $this->actingAs($staff)->get(route('psychologists.index'))->assertForbidden();
 
-        // SuperAdmin creates an Asisten Psikolog in the unified Master Pilihan Psikolog via status
+        // Default psychologists in Master Pilihan Psikolog are ONLY Bella and Revina, all status=Psikolog & description=Psikolog
+        $this->assertSame([
+            'Bella Kissela, M. Psi., Psikolog.',
+            'Revina Mariska, M.Psi., Psikolog.',
+        ], PsychologistItem::names());
+        foreach (PsychologistItem::allResolved() as $defaultPsychologist) {
+            $this->assertSame('Psikolog', $defaultPsychologist->status);
+            $this->assertSame('Psikolog', $defaultPsychologist->description);
+        }
+
+        // Master Pilihan Psikolog UI shows status=Psikolog & description=Psikolog only
+        $this->actingAs($superAdmin)
+            ->get(route('psychologists.index'))
+            ->assertOk()
+            ->assertSee('Bella Kissela, M. Psi., Psikolog.')
+            ->assertSee('Revina Mariska, M.Psi., Psikolog.')
+            ->assertDontSee('Rina Kartika');
+
+        // SuperAdmin creates a psychologist — automatically gets status=Psikolog & description=Psikolog and available in BOTH dropdowns
         $this->actingAs($superAdmin)
             ->post(route('psychologists.store'), [
                 'name' => 'Sinta Dewi, S.Psi.',
-                'status' => PsychologistItem::STATUS_ASISTEN_PSIKOLOG,
-                'description' => 'Asisten Psikolog Asesmen',
+                'status' => 'Psikolog',
+                'description' => 'Psikolog',
             ])
             ->assertRedirect(route('psychologists.index'));
 
         $assistant = PsychologistItem::where('name', 'Sinta Dewi, S.Psi.')->firstOrFail();
-        $this->assertSame(PsychologistItem::STATUS_ASISTEN_PSIKOLOG, $assistant->status);
+        $this->assertSame('Psikolog', $assistant->status);
+        $this->assertSame('Psikolog', $assistant->description);
+        $this->assertSame(PsychologistItem::names(), PsychologistItem::assistantNames());
+        $this->assertContains('Sinta Dewi, S.Psi.', PsychologistItem::psychologistNames());
         $this->assertContains('Sinta Dewi, S.Psi.', PsychologistItem::assistantNames());
-        $this->assertNotContains('Sinta Dewi, S.Psi.', PsychologistItem::psychologistNames());
 
-        // Status filter in Master Pilihan Psikolog separates Psikolog vs Asisten Psikolog
-        $this->actingAs($superAdmin)
-            ->get(route('psychologists.index', ['status' => PsychologistItem::STATUS_ASISTEN_PSIKOLOG]))
-            ->assertOk()
-            ->assertSee('Sinta Dewi, S.Psi.')
-            ->assertDontSee('Dra. Hj. Siti Nurhaliza, M.Pd.');
-
-        $this->actingAs($superAdmin)
-            ->get(route('psychologists.edit', $assistant))
-            ->assertOk()
-            ->assertSee('Sinta Dewi, S.Psi.')
-            ->assertSee('Asisten Psikolog');
-
-        // Create counseling form shows all sections & updated labels
-        $this->actingAs($psikologi)
+        // Create counseling form shows all sections & updated labels, and selected primary psychologist is omitted from Assistant select
+        $createResponse = $this->actingAs($psikologi)
             ->get(route('bk.create'))
             ->assertOk()
             ->assertSeeInOrder([
@@ -751,7 +845,7 @@ class CounselingRecordTest extends TestCase
                 'Tanggal Konseling',
                 'Pilihan Psikolog',
                 'Pilihan Asisten Psikolog',
-                'Masalah / Case &amp; Tanggal Kejadian',
+                'Masalah / Case',
                 'Hasil Konseling',
                 'Tindak Lanjut dan Rencana',
                 'Rencana',
@@ -759,18 +853,40 @@ class CounselingRecordTest extends TestCase
                 'Rangkuman Hasil Konseling',
             ], false)
             ->assertSee('Sinta Dewi, S.Psi.')
+            ->assertDontSee('Tanggal Kejadian')
             ->assertDontSee('Pelaksanaan &amp; Rangkuman Konseling', false);
 
-        // Save counseling record with counseling_result & assistant_psychologist_name
+        // Verify the Assistant <select> HTML does NOT render an option for the already-selected primary psychologist (Bella)
+        $createHtml = $createResponse->getContent();
+        $assistantSelectSegment = strstr($createHtml, 'id="assistant_psychologist_name"');
+        $assistantSelectSegment = strstr((string) $assistantSelectSegment, '</select>', true);
+        $this->assertStringContainsString('Revina Mariska, M.Psi., Psikolog.', (string) $assistantSelectSegment);
+        $this->assertStringNotContainsString('value="Bella Kissela, M. Psi., Psikolog."', (string) $assistantSelectSegment);
+
+        // Save counseling record with same person for counselor & assistant is rejected by backend validation
         $identity = Identity::factory()->create(['full_name' => 'Dewi Kartika']);
 
+        $this->actingAs($psikologi)->post(route('bk.store'), [
+            'identity_id' => $identity->id,
+            'counseling_date' => '2026-11-22',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
+            'assistant_psychologist_name' => 'Bella Kissela, M. Psi., Psikolog.',
+            'case_category' => CaseCategory::KeluargaPribadi->value,
+            'severity' => CaseSeverity::Medium->value,
+            'case_title' => 'Validasi Psikolog Berbeda',
+            'problem_description' => 'Deskripsi',
+            'handling_action' => 'Tindak lanjut',
+            'status' => CaseStatus::Monitoring->value,
+            'counseling_summary' => 'Kesimpulan',
+        ])->assertSessionHasErrors('assistant_psychologist_name');
+
+        // Save counseling record selecting another psychologist as assistant_psychologist_name
         $response = $this->actingAs($psikologi)->post(route('bk.store'), [
             'identity_id' => $identity->id,
             'counseling_date' => '2026-11-22',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             'assistant_psychologist_name' => 'Sinta Dewi, S.Psi.',
             'case_category' => CaseCategory::KeluargaPribadi->value,
-            'incident_date' => '2026-11-21',
             'severity' => CaseSeverity::Medium->value,
             'case_title' => 'Adaptasi Lingkungan Asrama',
             'problem_description' => 'Mengalami homesick pada bulan pertama.',
@@ -797,12 +913,12 @@ class CounselingRecordTest extends TestCase
             ->assertSee('Rencana')
             ->assertSee('Kesimpulan (Rangkuman Hasil Konseling)');
 
-        // Renaming assistant psychologist in unified master syncs counseling records
+        // Renaming psychologist syncs assistant_psychologist_name on counseling records
         $this->actingAs($superAdmin)
             ->put(route('psychologists.update', $assistant), [
                 'name' => 'Sinta Dewi, M.Psi.',
-                'status' => PsychologistItem::STATUS_ASISTEN_PSIKOLOG,
-                'description' => 'Diperbarui',
+                'status' => 'Psikolog',
+                'description' => 'Psikolog',
             ])
             ->assertRedirect(route('psychologists.index'));
 
@@ -841,7 +957,7 @@ class CounselingRecordTest extends TestCase
         $response = $this->actingAs($psikologi)->post(route('bk.store'), [
             'identity_id' => $identity->id,
             'counseling_date' => '2026-11-24',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             'case_category' => CaseCategory::Akademik->value,
             'incident_date' => '2026-11-23',
             'severity' => CaseSeverity::Low->value,
@@ -878,7 +994,7 @@ class CounselingRecordTest extends TestCase
         $this->actingAs($psikologi)->put(route('bk.update', $record), [
             'identity_id' => $identity->id,
             'counseling_date' => '2026-11-24',
-            'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             'case_category' => CaseCategory::Akademik->value,
             'incident_date' => '2026-11-23',
             'severity' => CaseSeverity::Low->value,
@@ -909,35 +1025,35 @@ class CounselingRecordTest extends TestCase
 
     public function test_report_supports_monthly_quarterly_semester_and_yearly_periods(): void
     {
-        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
 
         // Q1 / Semester 1 / 2026
         CounselingRecord::factory()->create([
             'student_name' => 'Kasus Januari',
-            'incident_date' => '2026-01-15',
+            'incident_date' => '2026-01-16',
             'counseling_date' => '2026-01-16',
         ]);
         // Q2 / Semester 1 / 2026
         CounselingRecord::factory()->create([
             'student_name' => 'Kasus Mei',
-            'incident_date' => '2026-05-10',
+            'incident_date' => '2026-05-11',
             'counseling_date' => '2026-05-11',
         ]);
         // Q3 / Semester 2 / 2026
         CounselingRecord::factory()->create([
             'student_name' => 'Kasus Agustus',
-            'incident_date' => '2026-08-20',
+            'incident_date' => '2026-08-21',
             'counseling_date' => '2026-08-21',
         ]);
         // Different Year (2025)
         CounselingRecord::factory()->create([
             'student_name' => 'Kasus Tahun Lalu',
-            'incident_date' => '2025-12-05',
+            'incident_date' => '2025-12-06',
             'counseling_date' => '2025-12-06',
         ]);
 
         // 1. Per Bulan (Mei 2026) -> 1 record
-        $this->actingAs($atasan)
+        $this->actingAs($psikologi)
             ->get(route('bk.report', ['period_type' => 'bulanan', 'month' => '2026-05']))
             ->assertOk()
             ->assertSee('Per Bulan')
@@ -946,7 +1062,7 @@ class CounselingRecordTest extends TestCase
             ->assertDontSee('Kasus Agustus');
 
         // 2. Per Triwulan (Triwulan I 2026) -> 1 record (Januari)
-        $this->actingAs($atasan)
+        $this->actingAs($psikologi)
             ->get(route('bk.report', ['period_type' => 'triwulan', 'year' => 2026, 'quarter' => 1]))
             ->assertOk()
             ->assertSee('Triwulan I (Jan - Mar) 2026')
@@ -954,7 +1070,7 @@ class CounselingRecordTest extends TestCase
             ->assertDontSee('Kasus Mei');
 
         // 3. Per Semester (Semester I 2026) -> 2 records (Januari + Mei)
-        $this->actingAs($atasan)
+        $this->actingAs($psikologi)
             ->get(route('bk.report', ['period_type' => 'semester', 'year' => 2026, 'semester' => 1]))
             ->assertOk()
             ->assertSee('Semester I (Jan - Jun) 2026')
@@ -963,7 +1079,7 @@ class CounselingRecordTest extends TestCase
             ->assertDontSee('Kasus Agustus');
 
         // 4. Tahunan (Tahun 2026) -> 3 records (Januari + Mei + Agustus, excluding 2025)
-        $this->actingAs($atasan)
+        $this->actingAs($psikologi)
             ->get(route('bk.report', ['period_type' => 'tahunan', 'year' => 2026]))
             ->assertOk()
             ->assertSee('Tahun 2026')
@@ -972,10 +1088,617 @@ class CounselingRecordTest extends TestCase
             ->assertSee('Kasus Agustus')
             ->assertDontSee('Kasus Tahun Lalu');
 
-        // 5. CSV Export supports period_type=tahunan
-        $csv = $this->actingAs($atasan)
+        // 5. CSV Export supports period_type=tahunan and omits Tanggal Kejadian
+        $csv = $this->actingAs($psikologi)
             ->get(route('bk.report.csv', ['period_type' => 'tahunan', 'year' => 2026]));
         $csv->assertOk();
         $this->assertStringContainsString('Laporan-BK-Tahunan-2026.csv', (string) $csv->headers->get('content-disposition'));
+        $this->assertStringNotContainsString('Tanggal Kejadian', $csv->streamedContent());
+    }
+
+    public function test_official_case_print_letter_generates_monthly_sequential_number_and_realtime_date(): void
+    {
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+        $atasan = User::factory()->create([
+            'name' => 'Drs. H. Mulyono, M.M.',
+            'role' => UserRole::Atasan->value,
+        ]);
+
+        $identity = Identity::factory()->create([
+            'full_name' => 'Raka Satria',
+            'cover_name' => 'Rajawali Putih',
+            'gender' => 'Laki-laki',
+            'prodi' => 'Siber',
+            'tingkat' => 'Madya',
+        ]);
+
+        $recordA = CounselingRecord::factory()->create([
+            'identity_id' => $identity->id,
+            'student_name' => 'Raka Satria',
+            'student_id_number' => 'Rajawali Putih',
+            'student_class' => 'Siber',
+            'student_grade' => 'Madya',
+            'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
+            'assistant_psychologist_name' => 'Revina Mariska, M.Psi., Psikolog.',
+            'counseling_result' => 'Taruna menunjukkan progres regulasi emosi.',
+            'handling_action' => 'Sesi konseling kognitif perilaku.',
+            'follow_up' => 'Pemantauan lanjutan pekan depan.',
+            'counseling_summary' => 'Kondisi stabil dan kooperatif.',
+            'counseling_date' => '2026-11-28',
+        ]);
+
+        $recordB = CounselingRecord::factory()->create([
+            'student_name' => 'Taruna Lainnya',
+            'counselor_name' => 'Revina Mariska, M.Psi., Psikolog.',
+        ]);
+
+        Carbon::setTestNow(Carbon::create(2026, 11, 30, 10, 15, 0, 'Asia/Jakarta'));
+
+        try {
+            // 1. Show page shows next number preview & print controls without Tanggal Kejadian
+            $this->actingAs($psikologi)
+                ->get(route('bk.show', $recordA))
+                ->assertOk()
+                ->assertSee('Cetak Laporan BK')
+                ->assertSee('Pratinjau Surat BK')
+                ->assertSee('R/KONSELING-001/UBK/XI/2026')
+                ->assertDontSee('Tanggal Kejadian');
+
+            // 2. Official print preview contains exact STIN docx kop, vertical Identitas with "Prodi", bold Roman headings & Atasan name
+            $this->actingAs($psikologi)
+                ->get(route('bk.print', $recordA))
+                ->assertOk()
+                ->assertSee('logo-stin.png')
+                ->assertSee('NO: <span data-print-letter-number>R/KONSELING-001/UBK/XI/2026</span>', false)
+                ->assertSee('data-print-signature-date', false)
+                ->assertSee('Bogor,')
+                ->assertSee('30 November 2026')
+                ->assertDontSee('>PRODI<', false)
+                ->assertSeeInOrder([
+                    'UNIT BIMBINGAN KONSELING',
+                    'SEKOLAH TINGGI INTELIJEN NEGARA',
+                    'R/KONSELING-001/UBK/XI/2026',
+                    'RAHASIA',
+                    'Hari / Tanggal',
+                    'I.',
+                    'Identitas',
+                    'Nama Asli',
+                    'Raka Satria',
+                    'Nama Cover',
+                    'Rajawali Putih',
+                    'Jenis Kelamin',
+                    'Laki-laki',
+                    'Prodi',
+                    'Siber (Madya)',
+                    'II.',
+                    'Konselor',
+                    'Bella Kissela, M. Psi., Psikolog.',
+                    'Revina Mariska, M.Psi., Psikolog.',
+                    'III.',
+                    'Hasil Konseling',
+                    'Taruna menunjukkan progres regulasi emosi.',
+                    'IV.',
+                    'Kesimpulan',
+                    'V.',
+                    'Tindak Lanjut / Rencana',
+                    'VI.',
+                    'Dokumentasi',
+                    'VII.',
+                    'Penutup',
+                    'Bogor,',
+                    '30 November 2026',
+                    'Psikolog STIN',
+                    'Kepala Unit Bimbingan Konseling',
+                    '(' . $atasan->name . ')',
+                ]);
+
+            // 3. First print across web in November 2026 -> R/KONSELING-001/UBK/XI/2026
+            $res1 = $this->actingAs($psikologi)
+                ->postJson(route('bk.print.store', $recordA))
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/KONSELING-001/UBK/XI/2026')
+                ->assertJsonPath('monthly_sequence', 1)
+                ->assertJsonPath('month_roman', 'XI')
+                ->assertJsonPath('signature_date', '30 November 2026');
+
+            // 4. Second print in November 2026 (even on another record) -> R/KONSELING-002/UBK/XI/2026
+            $this->actingAs($psikologi)
+                ->postJson(route('bk.print.store', $recordB))
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/KONSELING-002/UBK/XI/2026')
+                ->assertJsonPath('monthly_sequence', 2);
+
+            // 5. Real-time month rollover to December 2026 -> sequence resets to 001 & Roman month updates to XII
+            Carbon::setTestNow(Carbon::create(2026, 12, 5, 14, 0, 0, 'Asia/Jakarta'));
+
+            $this->actingAs($psikologi)
+                ->postJson(route('bk.print.store', $recordA))
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/KONSELING-001/UBK/XII/2026')
+                ->assertJsonPath('monthly_sequence', 1)
+                ->assertJsonPath('month_roman', 'XII')
+                ->assertJsonPath('signature_date', '05 Desember 2026');
+
+            $latestLog = ReportPrintLog::where('print_year', 2026)->where('print_month', 12)->firstOrFail();
+            $this->actingAs($psikologi)
+                ->get(route('bk.print', ['counselingRecord' => $recordA, 'log' => $latestLog->id]))
+                ->assertOk()
+                ->assertSee('R/KONSELING-001/UBK/XII/2026')
+                ->assertSee('data-print-signature-date', false)
+                ->assertSee('Bogor,')
+                ->assertSee('05 Desember 2026');
+
+            // 6. Real-time year rollover to 2027 -> year updates automatically to 2027 and sequence resets to 001
+            Carbon::setTestNow(Carbon::create(2027, 1, 10, 9, 0, 0, 'Asia/Jakarta'));
+
+            $this->actingAs($psikologi)
+                ->get(route('bk.show', $recordA))
+                ->assertOk()
+                ->assertSee('R/KONSELING-001/UBK/I/2027')
+                ->assertSee('syncRealtimeCaseLetterPreview');
+
+            $this->actingAs($psikologi)
+                ->get(route('bk.print', $recordA))
+                ->assertOk()
+                ->assertSee('R/KONSELING-001/UBK/I/2027')
+                ->assertSee('syncRealtimePrintPreview');
+
+            $this->actingAs($psikologi)
+                ->postJson(route('bk.print.store', $recordA))
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/KONSELING-001/UBK/I/2027')
+                ->assertJsonPath('print_year', 2027)
+                ->assertJsonPath('month_roman', 'I')
+                ->assertJsonPath('signature_date', '10 Januari 2027');
+
+            // 7. Browser real-time calendar clock overrides server clock cleanly when they differ (e.g. year 2028)
+            $this->actingAs($psikologi)
+                ->postJson(route('bk.print.store', $recordB), [
+                    'client_year' => 2028,
+                    'client_month' => 4,
+                    'client_day' => 12,
+                ])
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/KONSELING-001/UBK/IV/2028')
+                ->assertJsonPath('print_year', 2028)
+                ->assertJsonPath('print_month', 4)
+                ->assertJsonPath('month_roman', 'IV')
+                ->assertJsonPath('signature_date', '12 April 2028');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_login_uses_nip_and_atasan_is_labeled_kepala_unit_bimbingan_konseling(): void
+    {
+        $psikologi = User::factory()->create([
+            'name' => 'Psikolog Utama',
+            'nip' => '198811222015012001',
+            'role' => UserRole::Psikologi->value,
+            'password' => 'rahasia123',
+        ]);
+
+        // Login page uses NIP instead of Email and labels Atasan as Kepala Unit Bimbingan Konseling
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('name="nip"', false)
+            ->assertSee('Kepala Unit Bimbingan Konseling')
+            ->assertDontSee('type="email"', false);
+
+        // Wrong NIP fails validation/auth on nip key
+        $this->post(route('login.submit'), [
+            'nip' => '9999999999',
+            'password' => 'rahasia123',
+        ])->assertSessionHasErrors('nip');
+
+        // Valid NIP logs user in
+        $this->post(route('login.submit'), [
+            'nip' => '198811222015012001',
+            'password' => 'rahasia123',
+        ])->assertRedirect(route('bk.dashboard'));
+
+        $this->assertAuthenticatedAs($psikologi);
+        $this->assertSame('Kepala Unit Bimbingan Konseling', UserRole::Atasan->label());
+
+        // SuperAdmin can create user with NIP (without requiring email)
+        $superAdmin = User::factory()->create([
+            'nip' => '198001012005011099',
+            'role' => UserRole::SuperAdmin->value,
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->post(route('users.store'), [
+                'name' => 'Dr. Irfan Hakim',
+                'nip' => '197909092005011005',
+                'role' => UserRole::Atasan->value,
+                'password' => 'secret123',
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseHas('users', [
+            'name' => 'Dr. Irfan Hakim',
+            'nip' => '197909092005011005',
+            'role' => UserRole::Atasan->value,
+        ]);
+    }
+
+    public function test_periodic_official_report_print_supports_category_filter_and_automatic_letter_numbering(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 11, 30, 9, 15, 0, 'Asia/Jakarta'));
+
+        try {
+            $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+            $atasan = User::factory()->create([
+                'name' => 'Dr. Irfan Hakim, M.Si.',
+                'role' => UserRole::Atasan->value,
+            ]);
+
+            CounselingRecord::factory()->create([
+                'student_name' => 'Taruna Akademik Q4',
+                'case_category' => CaseCategory::Akademik->value,
+                'case_title' => 'Kasus Akademik November',
+                'status' => CaseStatus::Resolved->value,
+                'counseling_date' => '2026-11-10',
+            ]);
+
+            CounselingRecord::factory()->create([
+                'student_name' => 'Taruna Disiplin Q4',
+                'case_category' => CaseCategory::Kedisiplinan->value,
+                'case_title' => 'Kasus Disiplin Oktober',
+                'status' => CaseStatus::Monitoring->value,
+                'counseling_date' => '2026-10-12',
+            ]);
+
+            CounselingRecord::factory()->create([
+                'student_name' => 'Taruna Akademik S1',
+                'case_category' => CaseCategory::Akademik->value,
+                'case_title' => 'Kasus Akademik Maret',
+                'status' => CaseStatus::Resolved->value,
+                'counseling_date' => '2026-03-18',
+            ]);
+
+            // Category filter applies consistently across Per Bulan, Per Triwulan, Per Semester, and Tahunan
+            $this->actingAs($superAdmin)
+                ->get(route('bk.report.print', [
+                    'period_type' => 'bulanan',
+                    'month' => '2026-11',
+                    'category' => CaseCategory::Akademik->value,
+                ]))
+                ->assertOk()
+                ->assertSee('UNIT BIMBINGAN KONSELING')
+                ->assertSee('SEKOLAH TINGGI INTELIJEN NEGARA')
+                ->assertSee('R/LAPORAN-001/UBK/XI/2026')
+                ->assertSee('LAPORAN PER BULAN BIMBINGAN KONSELING')
+                ->assertSee('KATEGORI: AKADEMIK')
+                ->assertSee('Taruna Akademik Q4')
+                ->assertDontSee('Taruna Disiplin Q4')
+                ->assertSee('data-period-signature-date', false)
+                ->assertSee('Bogor,')
+                ->assertSee('30 November 2026')
+                ->assertSee('(' . $atasan->name . ')');
+
+            $this->actingAs($superAdmin)
+                ->get(route('bk.report', [
+                    'period_type' => 'triwulan',
+                    'year' => 2026,
+                    'quarter' => 4,
+                    'category' => CaseCategory::Akademik->value,
+                ]))
+                ->assertOk()
+                ->assertSee('Cetak Laporan (Per Triwulan)')
+                ->assertSee('Pratinjau Cetak Resmi (Per Triwulan)')
+                ->assertSee('LAPORAN PER TRIWULAN BIMBINGAN KONSELING');
+
+            $this->actingAs($superAdmin)
+                ->get(route('bk.report.print', [
+                    'period_type' => 'triwulan',
+                    'year' => 2026,
+                    'quarter' => 4,
+                    'category' => CaseCategory::Akademik->value,
+                ]))
+                ->assertOk()
+                ->assertSee('switchPrintPreviewPeriod')
+                ->assertSee('Cetak Laporan (Per Triwulan)')
+                ->assertSee('LAPORAN PER TRIWULAN BIMBINGAN KONSELING')
+                ->assertSee('Triwulan IV (Okt - Des) 2026')
+                ->assertSee('KATEGORI: AKADEMIK')
+                ->assertSee('Taruna Akademik Q4')
+                ->assertDontSee('Taruna Disiplin Q4')
+                ->assertDontSee('Taruna Akademik S1');
+
+            $this->actingAs($superAdmin)
+                ->get(route('bk.report.print', [
+                    'period_type' => 'semester',
+                    'year' => 2026,
+                    'semester' => 1,
+                    'category' => CaseCategory::Akademik->value,
+                ]))
+                ->assertOk()
+                ->assertSee('Cetak Laporan (Per Semester)')
+                ->assertSee('LAPORAN PER SEMESTER BIMBINGAN KONSELING')
+                ->assertSee('Semester I (Jan - Jun) 2026')
+                ->assertSee('Taruna Akademik S1')
+                ->assertDontSee('Taruna Akademik Q4');
+
+            $this->actingAs($superAdmin)
+                ->get(route('bk.report.print', [
+                    'period_type' => 'tahunan',
+                    'year' => 2026,
+                    'category' => CaseCategory::Akademik->value,
+                ]))
+                ->assertOk()
+                ->assertSee('Cetak Laporan (Tahunan)')
+                ->assertSee('LAPORAN TAHUNAN BIMBINGAN KONSELING')
+                ->assertSee('Tahun 2026')
+                ->assertSee('Taruna Akademik Q4')
+                ->assertSee('Taruna Akademik S1')
+                ->assertDontSee('Taruna Disiplin Q4');
+
+            // Kepala Unit & Staff see aggregate printout across modes but never confidential case details or counseling results
+            $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+            foreach ([$atasan, $staff] as $restrictedReportUser) {
+                $this->actingAs($restrictedReportUser)
+                    ->get(route('bk.report.print', [
+                        'period_type' => 'tahunan',
+                        'year' => 2026,
+                        'category' => CaseCategory::Akademik->value,
+                    ]))
+                    ->assertOk()
+                    ->assertSee('LAPORAN TAHUNAN BIMBINGAN KONSELING')
+                    ->assertSee('KATEGORI: AKADEMIK')
+                    ->assertDontSee('Taruna Akademik Q4')
+                    ->assertDontSee('Kasus Akademik November')
+                    ->assertDontSee('Daftar Rincian Kasus');
+            }
+
+            // Print logging auto-increments monthly period sequence independently and rolls over next month
+            $this->actingAs($superAdmin)
+                ->postJson(route('bk.report.print.store'), [
+                    'period_type' => 'bulanan',
+                    'month' => '2026-11',
+                    'category' => CaseCategory::Akademik->value,
+                ])
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/LAPORAN-001/UBK/XI/2026')
+                ->assertJsonPath('monthly_sequence', 1)
+                ->assertJsonPath('month_roman', 'XI')
+                ->assertJsonPath('signature_date', '30 November 2026');
+
+            $this->actingAs($superAdmin)
+                ->postJson(route('bk.report.print.store'), [
+                    'period_type' => 'triwulan',
+                    'year' => 2026,
+                    'quarter' => 4,
+                    'category' => CaseCategory::Akademik->value,
+                ])
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/LAPORAN-002/UBK/XI/2026')
+                ->assertJsonPath('monthly_sequence', 2);
+
+            Carbon::setTestNow(Carbon::create(2026, 12, 5, 14, 0, 0, 'Asia/Jakarta'));
+
+            $this->actingAs($superAdmin)
+                ->postJson(route('bk.report.print.store'), [
+                    'period_type' => 'tahunan',
+                    'year' => 2026,
+                ])
+                ->assertOk()
+                ->assertJsonPath('letter_number', 'R/LAPORAN-001/UBK/XII/2026')
+                ->assertJsonPath('monthly_sequence', 1)
+                ->assertJsonPath('month_roman', 'XII')
+                ->assertJsonPath('signature_date', '05 Desember 2026');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_print_previews_support_role_based_inline_editing_without_add_remove_controls(): void
+    {
+        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        $record = CounselingRecord::factory()->create([
+            'student_name' => 'Taruna Rahasia Print Edit',
+            'case_title' => 'Kasus Rahasia Print Edit',
+            'counseling_summary' => 'Ringkasan Medis Rahasia',
+            'counseling_date' => '2026-11-12',
+        ]);
+
+        // 1. Official Case Letter Preview (Psikologi & SuperAdmin only) supports inline editing without add/remove section UI
+        foreach ([$psikologi, $superAdmin] as $caseEditor) {
+            $this->actingAs($caseEditor)
+                ->get(route('bk.print', $record))
+                ->assertOk()
+                ->assertSee('id="official-print-sheet-root"', false)
+                ->assertSee('data-editable="true"', false)
+                ->assertSee('togglePrintEditMode()')
+                ->assertDontSee('Tambah Bagian')
+                ->assertDontSee('Kurangi Bagian')
+                ->assertDontSee('addCustomPrintSection')
+                ->assertDontSee('hidePrintSection');
+        }
+
+        // Staff & Atasan cannot access individual case letter print preview
+        $this->actingAs($staff)->get(route('bk.print', $record))->assertForbidden();
+        $this->actingAs($atasan)->get(route('bk.print', $record))->assertForbidden();
+
+        // 2. Official Periodic Report Preview allows role-scoped inline editing without add/remove section controls
+        foreach ([$superAdmin, $psikologi] as $fullEditor) {
+            $this->actingAs($fullEditor)
+                ->get(route('bk.report.print', ['period_type' => 'bulanan', 'month' => '2026-11']))
+                ->assertOk()
+                ->assertSee('id="official-print-sheet-root"', false)
+                ->assertSee('data-editable="true"', false)
+                ->assertSee('togglePrintEditMode()')
+                ->assertSee('Taruna Rahasia Print Edit')
+                ->assertSee('termasuk daftar rincian kasus')
+                ->assertDontSee('Tambah Bagian')
+                ->assertDontSee('Kurangi Bagian')
+                ->assertDontSee('addCustomPrintSection')
+                ->assertDontSee('hidePrintSection');
+        }
+
+        foreach ([$staff, $atasan] as $aggregateEditor) {
+            $this->actingAs($aggregateEditor)
+                ->get(route('bk.report.print', ['period_type' => 'bulanan', 'month' => '2026-11']))
+                ->assertOk()
+                ->assertSee('id="official-print-sheet-root"', false)
+                ->assertSee('data-editable="true"', false)
+                ->assertSee('togglePrintEditMode()')
+                ->assertSee('tanpa akses rincian rekam medis/konseling')
+                ->assertDontSee('Tambah Bagian')
+                ->assertDontSee('Kurangi Bagian')
+                ->assertDontSee('Taruna Rahasia Print Edit')
+                ->assertDontSee('Kasus Rahasia Print Edit')
+                ->assertDontSee('Ringkasan Medis Rahasia');
+        }
+    }
+
+    public function test_case_and_periodic_reports_can_be_downloaded_as_word_or_pdf_by_authorized_roles(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 11, 30, 10, 0, 0, 'Asia/Jakarta'));
+
+        try {
+            $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+            $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+            $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+            $atasan = User::factory()->create([
+                'name' => 'Dr. Irfan Hakim, M.Si.',
+                'role' => UserRole::Atasan->value,
+            ]);
+
+            $record = CounselingRecord::factory()->create([
+                'student_name' => 'Taruna Rahasia Download',
+                'case_category' => CaseCategory::Akademik->value,
+                'case_title' => 'Judul Kasus Rahasia Unduhan',
+                'counseling_summary' => 'Kesimpulan Rahasia Unduhan',
+                'counseling_date' => '2026-11-15',
+            ]);
+
+            // 1. UI shows format choice (PDF / Word) on show, print, report & report_print
+            $this->actingAs($psikologi)
+                ->get(route('bk.show', $record))
+                ->assertOk()
+                ->assertSee('Word (.docx)')
+                ->assertSee('PDF (.pdf)')
+                ->assertSee('case-download-format');
+
+            $this->actingAs($psikologi)
+                ->get(route('bk.print', $record))
+                ->assertOk()
+                ->assertSee('case-preview-download-format');
+
+            $this->actingAs($staff)
+                ->get(route('bk.report'))
+                ->assertOk()
+                ->assertSee('period-download-format');
+
+            $this->actingAs($staff)
+                ->get(route('bk.report.print'))
+                ->assertOk()
+                ->assertSee('period-preview-download-format');
+
+            // 2. Staff & Atasan cannot download individual case sheet (Word or PDF)
+            $this->actingAs($staff)->get(route('bk.download', ['counselingRecord' => $record, 'format' => 'pdf']))->assertForbidden();
+            $this->actingAs($atasan)->get(route('bk.download', ['counselingRecord' => $record, 'format' => 'docx']))->assertForbidden();
+
+            // 3. Psikologi can download case sheet as PDF (%PDF-1.4) and Word (.docx ZIP with edited overrides + kop)
+            $pdfCaseResp = $this->actingAs($psikologi)
+                ->get(route('bk.download', ['counselingRecord' => $record, 'format' => 'pdf']));
+            $pdfCaseResp->assertOk();
+            $this->assertStringContainsString('application/pdf', (string) $pdfCaseResp->headers->get('content-type'));
+            $pdfContent = $pdfCaseResp->getContent();
+            $this->assertStringStartsWith('%PDF-1.4', $pdfContent);
+            $this->assertStringContainsString('R/KONSELING-001/UBK/XI/2026', $pdfContent);
+            $this->assertStringContainsString('Taruna Rahasia Download', $pdfContent);
+            $this->assertStringContainsString('%%EOF', $pdfContent);
+
+            $docxCaseResp = $this->actingAs($psikologi)
+                ->post(route('bk.download', $record), [
+                    'format' => 'docx',
+                    'client_year' => 2027,
+                    'client_month' => 2,
+                    'client_day' => 14,
+                    'overrides' => json_encode([
+                        'counseling_summary' => 'Kesimpulan Diedit Sebelum Download',
+                    ], JSON_THROW_ON_ERROR),
+                ]);
+            $docxCaseResp->assertOk();
+            $this->assertStringContainsString(
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                (string) $docxCaseResp->headers->get('content-type')
+            );
+            $docxXml = $this->readDocxDocumentXml($docxCaseResp->getContent());
+            $this->assertStringContainsString('SEKOLAH TINGGI INTELIJEN NEGARA', $docxXml);
+            $this->assertStringContainsString('R/KONSELING-001/UBK/II/2027', $docxXml);
+            $this->assertStringContainsString('Bogor, 14 Februari 2027', $docxXml);
+            $this->assertStringContainsString('Kesimpulan Diedit Sebelum Download', $docxXml);
+
+            // 4. Periodic Report downloads: SuperAdmin/Psikologi get full details; Staff/Atasan get aggregate only
+            $adminPeriodDocx = $this->actingAs($superAdmin)
+                ->get(route('bk.report.download', [
+                    'format' => 'docx',
+                    'period_type' => 'triwulan',
+                    'year' => 2026,
+                    'quarter' => 4,
+                    'category' => CaseCategory::Akademik->value,
+                ]));
+            $adminPeriodDocx->assertOk();
+            $adminXml = $this->readDocxDocumentXml($adminPeriodDocx->getContent());
+            $this->assertStringContainsString('R/LAPORAN-001/UBK/XI/2026', $adminXml);
+            $this->assertStringContainsString('LAPORAN PER TRIWULAN BIMBINGAN KONSELING', $adminXml);
+            $this->assertStringContainsString('Taruna Rahasia Download', $adminXml);
+
+            foreach ([$staff, $atasan] as $restrictedUser) {
+                $restrictedDocx = $this->actingAs($restrictedUser)
+                    ->get(route('bk.report.download', [
+                        'format' => 'docx',
+                        'period_type' => 'tahunan',
+                        'year' => 2026,
+                    ]));
+                $restrictedDocx->assertOk();
+                $restrictedXml = $this->readDocxDocumentXml($restrictedDocx->getContent());
+                $this->assertStringContainsString('LAPORAN TAHUNAN BIMBINGAN KONSELING', $restrictedXml);
+                $this->assertStringNotContainsString('Taruna Rahasia Download', $restrictedXml);
+                $this->assertStringNotContainsString('Judul Kasus Rahasia Unduhan', $restrictedXml);
+                $this->assertStringNotContainsString('Kesimpulan Rahasia Unduhan', $restrictedXml);
+
+                $restrictedPdf = $this->actingAs($restrictedUser)
+                    ->get(route('bk.report.download', [
+                        'format' => 'pdf',
+                        'period_type' => 'tahunan',
+                        'year' => 2026,
+                    ]));
+                $restrictedPdf->assertOk();
+                $restrictedPdfBytes = $restrictedPdf->getContent();
+                $this->assertStringStartsWith('%PDF-1.4', $restrictedPdfBytes);
+                $this->assertStringNotContainsString('Taruna Rahasia Download', $restrictedPdfBytes);
+                $this->assertStringNotContainsString('Judul Kasus Rahasia Unduhan', $restrictedPdfBytes);
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    private function readDocxDocumentXml(string $docxBinary): string
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'test_docx_');
+        $this->assertNotFalse($tmp);
+        file_put_contents((string) $tmp, $docxBinary);
+
+        $zip = new \ZipArchive();
+        $opened = $zip->open((string) $tmp);
+        $this->assertTrue($opened === true, 'DOCX download must be a valid ZIP archive');
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $logo = $zip->getFromName('word/media/logo_stin.png');
+        $zip->close();
+        @unlink((string) $tmp);
+
+        $this->assertNotSame('', $xml);
+        $this->assertNotFalse($logo, 'DOCX archive must embed logo-stin.png');
+
+        return $xml;
     }
 }

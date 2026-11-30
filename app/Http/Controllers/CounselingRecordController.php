@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\CaseSeverity;
 use App\Enums\CaseStatus;
+use App\Enums\UserRole;
 use App\Http\Requests\StoreCounselingRecordRequest;
 use App\Models\CaseCategoryItem;
 use App\Models\CaseStatusItem;
@@ -11,9 +12,14 @@ use App\Models\CounselingRecord;
 use App\Models\Identity;
 use App\Models\ProdiItem;
 use App\Models\PsychologistItem;
+use App\Models\ReportPrintLog;
+use App\Models\User;
+use App\Services\OfficialDocumentExporter;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -23,24 +29,58 @@ class CounselingRecordController extends Controller
 {
     /**
      * Display the executive BK Dashboard overview.
+     * Non-Psikologi accounts only receive general non-medical operational statistics.
      */
-    public function dashboard(): View
+    public function dashboard(Request $request): View
     {
         $now = Carbon::now();
         $activeMonth = $now->format('Y-m');
         $activeMonthLabel = $now->locale('id')->translatedFormat('F Y');
+        $canViewMedical = $request->user()?->canAccessRekap() ?? false;
+
+        $generalStats = [
+            'identities_total' => Identity::count(),
+            'prodi_total' => ProdiItem::count(),
+            'psychologists_total' => PsychologistItem::allResolved()->count(),
+            'users_total' => User::count(),
+            'prodi_breakdown' => Identity::query()
+                ->selectRaw("COALESCE(NULLIF(prodi, ''), 'Pegawai') as prodi_label, count(*) as total")
+                ->groupBy('prodi_label')
+                ->orderByDesc('total')
+                ->pluck('total', 'prodi_label')
+                ->all(),
+            'gender_breakdown' => Identity::query()
+                ->selectRaw('gender, count(*) as total')
+                ->groupBy('gender')
+                ->pluck('total', 'gender')
+                ->all(),
+        ];
+
+        if (! $canViewMedical) {
+            return view('bk.dashboard', [
+                'canViewMedical' => false,
+                'generalStats' => $generalStats,
+                'stats' => [],
+                'categorySummary' => [],
+                'recentRecords' => collect(),
+                'priorityRecords' => collect(),
+                'activeMonth' => $activeMonth,
+                'activeMonthLabel' => $activeMonthLabel,
+            ]);
+        }
+
         $allCategories = CaseCategoryItem::allResolved();
 
         $monthlyQuery = CounselingRecord::query()
-            ->whereYear('incident_date', (int) $now->year)
-            ->whereMonth('incident_date', (int) $now->month);
+            ->whereYear('counseling_date', (int) $now->year)
+            ->whereMonth('counseling_date', (int) $now->month);
 
         $monthlyTotal = (clone $monthlyQuery)->count();
 
         $prevMonthDate = (clone $now)->subMonth();
         $prevMonthTotal = CounselingRecord::query()
-            ->whereYear('incident_date', (int) $prevMonthDate->year)
-            ->whereMonth('incident_date', (int) $prevMonthDate->month)
+            ->whereYear('counseling_date', (int) $prevMonthDate->year)
+            ->whereMonth('counseling_date', (int) $prevMonthDate->month)
             ->count();
 
         $monthlyByCategory = (clone $monthlyQuery)
@@ -76,7 +116,7 @@ class CounselingRecordController extends Controller
         ];
 
         $recentRecords = CounselingRecord::query()
-            ->orderByDesc('incident_date')
+            ->orderByDesc('counseling_date')
             ->orderByDesc('id')
             ->limit(5)
             ->get();
@@ -84,11 +124,13 @@ class CounselingRecordController extends Controller
         $priorityRecords = CounselingRecord::query()
             ->where('status', '!=', CaseStatus::Resolved->value)
             ->orderByRaw("CASE WHEN severity = 'Berat' THEN 1 WHEN severity = 'Sedang' THEN 2 ELSE 3 END")
-            ->orderByDesc('incident_date')
+            ->orderByDesc('counseling_date')
             ->limit(4)
             ->get();
 
         return view('bk.dashboard', [
+            'canViewMedical' => true,
+            'generalStats' => $generalStats,
             'stats' => $stats,
             'categorySummary' => $categorySummary,
             'recentRecords' => $recentRecords,
@@ -99,7 +141,7 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Display the dedicated Rekap Data Kasus & Pencarian page (Accessible by all authenticated roles).
+     * Display the dedicated Rekap Data Kasus & Pencarian page (Psikologi only).
      */
     public function index(Request $request): View
     {
@@ -112,7 +154,6 @@ class CounselingRecordController extends Controller
             'severity' => $request->string('severity')->trim()->toString(),
             'class' => $request->string('class')->trim()->toString(),
             'grade' => $request->string('grade')->trim()->toString(),
-            'date_field' => $request->string('date_field', 'incident_date')->trim()->toString(),
         ];
 
         $filteredQuery = CounselingRecord::query()->filter($filters);
@@ -124,7 +165,6 @@ class CounselingRecordController extends Controller
         ];
 
         $records = $filteredQuery
-            ->orderByDesc('incident_date')
             ->orderByDesc('counseling_date')
             ->orderByDesc('id')
             ->paginate(10)
@@ -164,6 +204,7 @@ class CounselingRecordController extends Controller
     {
         $data = $request->validated();
         unset($data['remove_photos']);
+        $data['incident_date'] = $data['counseling_date'];
         $data['documentation_photos'] = $this->syncUploadedPhotos($request);
 
         $record = CounselingRecord::create($data);
@@ -174,11 +215,11 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Display the specified counseling record (All authenticated roles can view detail rekap).
+     * Display the specified counseling record (Super Admin & Psikologi).
      */
-    public function show(CounselingRecord $counselingRecord): View
+    public function show(Request $request, CounselingRecord $counselingRecord): View
     {
-        $counselingRecord->load('identity');
+        $counselingRecord->load(['identity', 'printLogs']);
 
         $studentHistory = CounselingRecord::query()
             ->where(function ($query) use ($counselingRecord): void {
@@ -186,13 +227,157 @@ class CounselingRecordController extends Controller
                     ->orWhere('student_name', $counselingRecord->student_name);
             })
             ->where('id', '!=', $counselingRecord->id)
-            ->orderByDesc('incident_date')
+            ->orderByDesc('counseling_date')
             ->get();
+
+        $now = $this->resolveRealtimeMoment($request);
+        $nextPrintPreview = ReportPrintLog::previewNextNumber($now);
+        $latestPrintLog = $counselingRecord->printLogs->first();
+        $signatureDate = $now->copy()->locale('id')->translatedFormat('d F Y');
 
         return view('bk.show', [
             'record' => $counselingRecord,
             'studentHistory' => $studentHistory,
+            'nextPrintPreview' => $nextPrintPreview,
+            'latestPrintLog' => $latestPrintLog,
+            'signatureDate' => $signatureDate,
+            'headOfUnitName' => $this->resolveHeadOfUnitName(),
         ]);
+    }
+
+    /**
+     * Display the printable official STIN BK report letter for a counseling record.
+     */
+    public function printReport(Request $request, CounselingRecord $counselingRecord): View
+    {
+        $counselingRecord->load(['identity', 'printLogs']);
+
+        $activeLog = $request->filled('log')
+            ? ReportPrintLog::query()
+                ->where('counseling_record_id', $counselingRecord->id)
+                ->find($request->integer('log'))
+            : null;
+
+        $now = $this->resolveRealtimeMoment($request);
+        $nextPrintPreview = ReportPrintLog::previewNextNumber($now);
+        $signatureDate = ($activeLog?->printed_at ?? $now)->copy()->locale('id')->translatedFormat('d F Y');
+
+        return view('bk.print', [
+            'record' => $counselingRecord,
+            'activeLog' => $activeLog,
+            'nextPrintPreview' => $nextPrintPreview,
+            'signatureDate' => $signatureDate,
+            'headOfUnitName' => $this->resolveHeadOfUnitName(),
+            'autoPrint' => $request->boolean('auto'),
+        ]);
+    }
+
+    /**
+     * Resolve the print moment using real-time client local calendar values when supplied,
+     * falling back to the server's Carbon::now().
+     */
+    private function resolveRealtimeMoment(Request $request): Carbon
+    {
+        $now = Carbon::now();
+
+        $clientYear = $request->integer('client_year');
+        $clientMonth = $request->integer('client_month');
+
+        if ($clientYear >= 2000 && $clientYear <= 2100 && $clientMonth >= 1 && $clientMonth <= 12) {
+            $maxDay = Carbon::createFromDate($clientYear, $clientMonth, 1)->daysInMonth;
+            $clientDay = $request->integer('client_day', $now->day);
+            $safeDay = max(1, min($maxDay, $clientDay));
+
+            return Carbon::create(
+                $clientYear,
+                $clientMonth,
+                $safeDay,
+                $now->hour,
+                $now->minute,
+                $now->second,
+                config('app.timezone')
+            );
+        }
+
+        return $now;
+    }
+
+    /**
+     * Resolve the Head of Unit (Atasan role) full name for the signature block.
+     */
+    private function resolveHeadOfUnitName(): ?string
+    {
+        return User::query()
+            ->where('role', UserRole::Atasan->value)
+            ->orderBy('id')
+            ->value('name');
+    }
+
+    /**
+     * Record a print event with a sequential monthly letter number and return details.
+     */
+    public function storePrintLog(Request $request, CounselingRecord $counselingRecord): RedirectResponse|JsonResponse
+    {
+        $moment = $this->resolveRealtimeMoment($request);
+        $log = ReportPrintLog::recordPrint($counselingRecord, $request->user(), $moment);
+        $signatureDate = $log->printed_at->copy()->locale('id')->translatedFormat('d F Y');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'log_id' => $log->id,
+                'letter_number' => $log->letter_number,
+                'monthly_sequence' => $log->monthly_sequence,
+                'print_month' => $log->print_month,
+                'print_year' => $log->print_year,
+                'month_roman' => ReportPrintLog::monthToRoman($log->print_month),
+                'signature_date' => $signatureDate,
+                'printed_at_display' => $log->printed_at->copy()->locale('id')->translatedFormat('d F Y H:i'),
+            ]);
+        }
+
+        return redirect()->route('bk.print', [
+            'counselingRecord' => $counselingRecord,
+            'log' => $log->id,
+            'auto' => 1,
+        ]);
+    }
+
+    /**
+     * Download the official STIN BK case letter as Word (.docx) or PDF (.pdf).
+     */
+    public function downloadCaseReport(
+        Request $request,
+        CounselingRecord $counselingRecord,
+        OfficialDocumentExporter $exporter
+    ): HttpResponse {
+        $counselingRecord->load(['identity', 'printLogs']);
+
+        $activeLog = $request->filled('log')
+            ? ReportPrintLog::query()
+                ->where('counseling_record_id', $counselingRecord->id)
+                ->find($request->integer('log'))
+            : null;
+
+        if (! $activeLog) {
+            $moment = $this->resolveRealtimeMoment($request);
+            $activeLog = ReportPrintLog::recordPrint($counselingRecord, $request->user(), $moment);
+        }
+
+        $signatureDate = $activeLog->printed_at->copy()->locale('id')->translatedFormat('d F Y');
+        $overrides = $this->extractDocumentOverrides($request);
+
+        $doc = $exporter->buildCaseDocument(
+            $counselingRecord,
+            $activeLog->letter_number,
+            $signatureDate,
+            $this->resolveHeadOfUnitName() ?: '_______________',
+            $overrides
+        );
+
+        $format = strtolower($request->string('format', 'pdf')->trim()->toString());
+        $safeCode = preg_replace('/[^A-Za-z0-9\-_]/', '-', (string) $counselingRecord->case_code) ?: 'kasus';
+
+        return $this->makeDocumentDownloadResponse($exporter, $doc, $format, "Surat-BK-{$safeCode}");
     }
 
     /**
@@ -218,6 +403,7 @@ class CounselingRecordController extends Controller
     {
         $data = $request->validated();
         unset($data['remove_photos']);
+        $data['incident_date'] = $data['counseling_date'];
         $data['documentation_photos'] = $this->syncUploadedPhotos(
             $request,
             $counselingRecord->documentation_photos ?? []
@@ -283,15 +469,15 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Display the BK report across Monthly, Quarterly, Semester, or Yearly periods (Super Admin, Psikologi, Atasan).
+     * Build shared period & category-filtered report view data across web & official print views.
+     *
+     * @return array<string, mixed>
      */
-    public function monthlyReport(Request $request): View
+    private function buildPeriodReportData(Request $request): array
     {
         $period = $this->resolveReportPeriod($request);
-
-        $dateField = $request->string('date_field', 'incident_date')->trim()->toString() === 'counseling_date'
-            ? 'counseling_date'
-            : 'incident_date';
+        $canViewCaseDetails = $request->user()?->canAccessRekap() ?? false;
+        $dateField = 'counseling_date';
 
         $selectedCategory = $request->string('category')->trim()->toString();
         $allCategories = CaseCategoryItem::allResolved();
@@ -303,21 +489,32 @@ class CounselingRecordController extends Controller
             ->orderBy('student_name')
             ->get();
 
-        $filteredRecords = $selectedCategory !== ''
+        $scopedRecords = $selectedCategory !== ''
             ? $allPeriodRecords->filter(fn (CounselingRecord $r): bool => $r->case_category->value === $selectedCategory)->values()
             : $allPeriodRecords;
 
-        $prevPeriodTotal = CounselingRecord::query()
-            ->whereDate($dateField, '>=', $period['prev_start_date']->toDateString())
-            ->whereDate($dateField, '<=', $period['prev_end_date']->toDateString())
-            ->count();
+        $filteredRecords = $canViewCaseDetails ? $scopedRecords : collect();
 
-        $totalCases = $allPeriodRecords->count();
+        $prevPeriodQuery = CounselingRecord::query()
+            ->whereDate($dateField, '>=', $period['prev_start_date']->toDateString())
+            ->whereDate($dateField, '<=', $period['prev_end_date']->toDateString());
+
+        if ($selectedCategory !== '') {
+            $prevPeriodQuery->where('case_category', $selectedCategory);
+        }
+
+        $prevPeriodTotal = $prevPeriodQuery->count();
+
+        $totalCases = $scopedRecords->count();
         $diffFromPrev = $totalCases - $prevPeriodTotal;
 
+        $categoriesForBreakdown = $selectedCategory !== ''
+            ? $allCategories->filter(fn (CaseCategoryItem $c): bool => $c->value === $selectedCategory)->values()
+            : $allCategories;
+
         $varietyBreakdown = [];
-        foreach ($allCategories as $category) {
-            $categoryRecords = $allPeriodRecords->filter(
+        foreach ($categoriesForBreakdown as $category) {
+            $categoryRecords = $scopedRecords->filter(
                 fn (CounselingRecord $record): bool => $record->case_category->value === $category->value
             );
             $count = $categoryRecords->count();
@@ -339,7 +536,7 @@ class CounselingRecordController extends Controller
                 'resolved' => $resolvedCount,
                 'monitoring' => $monitoringCount,
                 'other' => $otherCount,
-                'sample_titles' => $categoryRecords->pluck('case_title')->take(3)->values()->all(),
+                'sample_titles' => $canViewCaseDetails ? $categoryRecords->pluck('case_title')->take(3)->values()->all() : [],
             ];
         }
 
@@ -350,7 +547,7 @@ class CounselingRecordController extends Controller
             ? $varietyBreakdown[0]
             : null;
 
-        $classBreakdown = $allPeriodRecords
+        $classBreakdown = $scopedRecords
             ->groupBy(fn (CounselingRecord $record): string => $record->student_class ?: ($record->homeroom_teacher === 'Pegawai' ? 'Pegawai' : 'Lainnya'))
             ->map(fn ($items, string $className): array => [
                 'class' => $className,
@@ -363,7 +560,7 @@ class CounselingRecordController extends Controller
 
         $severityBreakdown = [];
         foreach (CaseSeverity::cases() as $severity) {
-            $count = $allPeriodRecords->filter(fn (CounselingRecord $r): bool => $r->severity === $severity)->count();
+            $count = $scopedRecords->filter(fn (CounselingRecord $r): bool => $r->severity === $severity)->count();
             $severityBreakdown[] = [
                 'enum' => $severity,
                 'label' => $severity->value,
@@ -376,19 +573,21 @@ class CounselingRecordController extends Controller
             'total_cases' => $totalCases,
             'prev_month_total' => $prevPeriodTotal,
             'diff_from_prev' => $diffFromPrev,
-            'unique_students' => $allPeriodRecords->pluck('student_id_number')->unique()->count(),
+            'unique_students' => $canViewCaseDetails ? $scopedRecords->pluck('student_id_number')->unique()->count() : 0,
             'active_categories_count' => $activeCategoriesCount,
             'total_categories_available' => $allCategories->count(),
-            'resolved_count' => $allPeriodRecords->filter(fn (CounselingRecord $r): bool => $r->status->value === CaseStatus::Resolved->value)->count(),
-            'monitoring_count' => $allPeriodRecords->filter(fn (CounselingRecord $r): bool => $r->status->value === CaseStatus::Monitoring->value)->count(),
-            'other_count' => $allPeriodRecords->filter(fn (CounselingRecord $r): bool => ! in_array($r->status->value, [CaseStatus::Monitoring->value, CaseStatus::Resolved->value], true))->count(),
+            'resolved_count' => $scopedRecords->filter(fn (CounselingRecord $r): bool => $r->status->value === CaseStatus::Resolved->value)->count(),
+            'monitoring_count' => $scopedRecords->filter(fn (CounselingRecord $r): bool => $r->status->value === CaseStatus::Monitoring->value)->count(),
+            'other_count' => $scopedRecords->filter(fn (CounselingRecord $r): bool => ! in_array($r->status->value, [CaseStatus::Monitoring->value, CaseStatus::Resolved->value], true))->count(),
             'dominant_category' => $dominantCategory,
         ];
 
-        $currentYear = Carbon::now()->year;
+        $now = $this->resolveRealtimeMoment($request);
+        $currentYear = $now->year;
         $availableYears = range($currentYear + 1, max(2022, $currentYear - 5));
 
-        return view('bk.report', [
+        return [
+            'canViewCaseDetails' => $canViewCaseDetails,
             'periodType' => $period['period_type'],
             'periodTypeLabel' => $period['period_type_label'],
             'periodUnitText' => $period['period_unit_text'],
@@ -407,19 +606,184 @@ class CounselingRecordController extends Controller
             'classBreakdown' => $classBreakdown,
             'severityBreakdown' => $severityBreakdown,
             'records' => $filteredRecords,
+            'nextPeriodPrintPreview' => ReportPrintLog::previewNextNumber($now, ReportPrintLog::TYPE_PERIOD_REPORT),
+            'signatureDate' => $now->copy()->locale('id')->translatedFormat('d F Y'),
+            'headOfUnitName' => $this->resolveHeadOfUnitName(),
+            'primaryPsychologistName' => PsychologistItem::names()[0] ?? 'Bella Kissela, M. Psi., Psikolog.',
+        ];
+    }
+
+    /**
+     * Display the BK report across Monthly, Quarterly, Semester, or Yearly periods (Super Admin, Psikologi, Atasan).
+     */
+    public function monthlyReport(Request $request): View
+    {
+        return view('bk.report', $this->buildPeriodReportData($request));
+    }
+
+    /**
+     * Display the printable official STIN periodic BK report (Monthly, Quarterly, Semester, or Yearly).
+     */
+    public function printPeriodReport(Request $request): View
+    {
+        $data = $this->buildPeriodReportData($request);
+
+        $activeLog = $request->filled('log')
+            ? ReportPrintLog::query()
+                ->where('report_type', ReportPrintLog::TYPE_PERIOD_REPORT)
+                ->find($request->integer('log'))
+            : null;
+
+        if ($activeLog) {
+            $data['signatureDate'] = $activeLog->printed_at->copy()->locale('id')->translatedFormat('d F Y');
+        }
+
+        $data['activeLog'] = $activeLog;
+        $data['autoPrint'] = $request->boolean('auto');
+
+        return view('bk.report_print', $data);
+    }
+
+    /**
+     * Record a print event for a periodic BK report and return automatic monthly R/LAPORAN number.
+     */
+    public function storePeriodPrintLog(Request $request): RedirectResponse|JsonResponse
+    {
+        $period = $this->resolveReportPeriod($request);
+        $selectedCategory = $request->string('category')->trim()->toString();
+        $periodSummaryLabel = $period['period_type_label'].' — '.$period['period_label']
+            .($selectedCategory !== '' ? " (Kategori: {$selectedCategory})" : '');
+
+        $moment = $this->resolveRealtimeMoment($request);
+        $log = ReportPrintLog::recordPeriodPrint($periodSummaryLabel, $request->user(), $moment);
+        $signatureDate = $log->printed_at->copy()->locale('id')->translatedFormat('d F Y');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'log_id' => $log->id,
+                'letter_number' => $log->letter_number,
+                'monthly_sequence' => $log->monthly_sequence,
+                'print_month' => $log->print_month,
+                'print_year' => $log->print_year,
+                'month_roman' => ReportPrintLog::monthToRoman($log->print_month),
+                'signature_date' => $signatureDate,
+                'period_label' => $periodSummaryLabel,
+            ]);
+        }
+
+        return redirect()->route('bk.report.print', [
+            'period_type' => $period['period_type'],
+            'month' => $period['selected_month'],
+            'year' => $period['selected_year'],
+            'quarter' => $period['selected_quarter'],
+            'semester' => $period['selected_semester'],
+            'category' => $selectedCategory,
+            'log' => $log->id,
+            'auto' => 1,
         ]);
     }
 
     /**
-     * Export BK report records as CSV for the selected period (Super Admin, Psikologi, Atasan).
+     * Download the periodic BK report as Word (.docx) or PDF (.pdf), scoped strictly by user role.
+     */
+    public function downloadPeriodReport(Request $request, OfficialDocumentExporter $exporter): HttpResponse
+    {
+        $reportData = $this->buildPeriodReportData($request);
+        $period = $this->resolveReportPeriod($request);
+        $selectedCategory = (string) ($reportData['selectedCategory'] ?? '');
+
+        $activeLog = $request->filled('log')
+            ? ReportPrintLog::query()
+                ->where('report_type', ReportPrintLog::TYPE_PERIOD_REPORT)
+                ->find($request->integer('log'))
+            : null;
+
+        if (! $activeLog) {
+            $periodSummaryLabel = $period['period_type_label'] . ' — ' . $period['period_label']
+                . ($selectedCategory !== '' ? " (Kategori: {$selectedCategory})" : '');
+            $moment = $this->resolveRealtimeMoment($request);
+            $activeLog = ReportPrintLog::recordPeriodPrint($periodSummaryLabel, $request->user(), $moment);
+        }
+
+        $signatureDate = $activeLog->printed_at->copy()->locale('id')->translatedFormat('d F Y');
+        $includeCaseDetails = $request->user()?->canAccessRekap() ?? false;
+        $overrides = $this->extractDocumentOverrides($request);
+
+        $doc = $exporter->buildPeriodDocument(
+            $reportData,
+            $activeLog->letter_number,
+            $signatureDate,
+            $includeCaseDetails,
+            $overrides
+        );
+
+        $format = strtolower($request->string('format', 'pdf')->trim()->toString());
+
+        return $this->makeDocumentDownloadResponse($exporter, $doc, $format, "Laporan-BK-{$period['filename_slug']}");
+    }
+
+    /**
+     * Parse optional edited preview field overrides sent from the browser print editor.
+     *
+     * @return array<string, string>
+     */
+    private function extractDocumentOverrides(Request $request): array
+    {
+        $raw = $request->input('overrides');
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($raw as $key => $value) {
+            if (is_string($key) && (is_string($value) || is_numeric($value))) {
+                $clean[$key] = (string) $value;
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Generate binary DOCX or PDF download response with appropriate MIME type and attachment headers.
+     *
+     * @param  array<string, mixed>  $doc
+     */
+    private function makeDocumentDownloadResponse(
+        OfficialDocumentExporter $exporter,
+        array $doc,
+        string $format,
+        string $baseFilename
+    ): HttpResponse {
+        $resolvedFormat = in_array($format, ['docx', 'pdf'], true) ? $format : 'pdf';
+
+        if ($resolvedFormat === 'docx') {
+            $content = $exporter->renderDocx($doc);
+            $mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        } else {
+            $content = $exporter->renderPdf($doc);
+            $mime = 'application/pdf';
+        }
+
+        return response($content, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'attachment; filename="' . $baseFilename . '.' . $resolvedFormat . '"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Export BK report records as CSV for the selected period (Psikologi only).
      */
     public function exportMonthlyCsv(Request $request): StreamedResponse
     {
         $period = $this->resolveReportPeriod($request);
-
-        $dateField = $request->string('date_field', 'incident_date')->trim()->toString() === 'counseling_date'
-            ? 'counseling_date'
-            : 'incident_date';
+        $dateField = 'counseling_date';
 
         $selectedCategory = $request->string('category')->trim()->toString();
 
@@ -458,7 +822,6 @@ class CounselingRecordController extends Controller
                 'Deskripsi Masalah',
                 'Hasil Konseling',
                 'Urgensi',
-                'Tanggal Kejadian',
                 'Tindak Lanjut',
                 'Rencana',
                 'Tanggal Konseling',
@@ -483,7 +846,6 @@ class CounselingRecordController extends Controller
                     $record->problem_description,
                     $record->counseling_result,
                     $record->severity->value,
-                    $record->incident_date->format('Y-m-d'),
                     $record->handling_action,
                     $record->follow_up,
                     $record->counseling_date->format('Y-m-d'),

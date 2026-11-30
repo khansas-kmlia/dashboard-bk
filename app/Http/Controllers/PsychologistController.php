@@ -12,16 +12,11 @@ use Illuminate\Validation\Rule;
 class PsychologistController extends Controller
 {
     /**
-     * Display the unified Master Pilihan Psikolog & Asisten Psikolog page (Super Admin only).
+     * Display the Master Pilihan Psikolog page (Super Admin only).
      */
-    public function index(Request $request): View
+    public function index(): View
     {
-        $allPsychologists = PsychologistItem::allResolved();
-        $selectedStatus = $request->string('status')->trim()->toString();
-
-        $psychologists = in_array($selectedStatus, PsychologistItem::statuses(), true)
-            ? $allPsychologists->filter(fn (PsychologistItem $item): bool => $item->status === $selectedStatus)->values()
-            : $allPsychologists;
+        $psychologists = PsychologistItem::allResolved();
 
         $counselorCounts = CounselingRecord::query()
             ->whereNotNull('counselor_name')
@@ -38,28 +33,18 @@ class PsychologistController extends Controller
             ->all();
 
         $caseCounts = [];
-        foreach ($allPsychologists as $item) {
-            $caseCounts[$item->name] = $item->status === PsychologistItem::STATUS_ASISTEN_PSIKOLOG
-                ? (int) ($assistantCounts[$item->name] ?? 0) + (int) ($counselorCounts[$item->name] ?? 0)
-                : (int) ($counselorCounts[$item->name] ?? 0) + (int) ($assistantCounts[$item->name] ?? 0);
+        foreach ($psychologists as $item) {
+            $caseCounts[$item->name] = (int) ($counselorCounts[$item->name] ?? 0) + (int) ($assistantCounts[$item->name] ?? 0);
         }
-
-        $totalPsikolog = $allPsychologists->where('status', PsychologistItem::STATUS_PSIKOLOG)->count();
-        $totalAsisten = $allPsychologists->where('status', PsychologistItem::STATUS_ASISTEN_PSIKOLOG)->count();
 
         return view('psychologists.index', [
             'psychologists' => $psychologists,
-            'allCount' => $allPsychologists->count(),
-            'totalPsikolog' => $totalPsikolog,
-            'totalAsisten' => $totalAsisten,
-            'selectedStatus' => $selectedStatus,
-            'statuses' => PsychologistItem::statuses(),
             'caseCounts' => $caseCounts,
         ]);
     }
 
     /**
-     * Store a newly created psychologist or assistant psychologist option.
+     * Store a newly created psychologist option (status & specialization fixed to Psikolog).
      */
     public function store(Request $request): RedirectResponse
     {
@@ -67,51 +52,54 @@ class PsychologistController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150', 'unique:psychologists,name'],
-            'status' => ['required', 'string', Rule::in(PsychologistItem::statuses())],
-            'description' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string', Rule::in([PsychologistItem::STATUS_PSIKOLOG])],
+            'description' => ['nullable', 'string', Rule::in([PsychologistItem::SPECIALIZATION_PSIKOLOG])],
         ], [
-            'name.required' => 'Nama psikolog / asisten wajib diisi.',
-            'name.unique' => 'Nama tersebut sudah terdaftar pada Master Psikolog.',
-            'status.required' => 'Status personil wajib dipilih.',
-            'status.in' => 'Status personil harus Psikolog atau Asisten Psikolog.',
+            'name.required' => 'Nama psikolog wajib diisi.',
+            'name.unique' => 'Nama psikolog tersebut sudah terdaftar.',
         ]);
 
-        $psychologist = PsychologistItem::create($validated);
+        $psychologist = PsychologistItem::create([
+            'name' => $validated['name'],
+            'status' => PsychologistItem::STATUS_PSIKOLOG,
+            'description' => PsychologistItem::SPECIALIZATION_PSIKOLOG,
+        ]);
 
         return redirect()
             ->route('psychologists.index')
-            ->with('success', "{$psychologist->status} \"{$psychologist->name}\" berhasil ditambahkan.");
+            ->with('success', "Psikolog \"{$psychologist->name}\" berhasil ditambahkan.");
     }
 
     /**
-     * Show the form for editing an existing psychologist or assistant psychologist (Super Admin only).
+     * Show the form for editing an existing psychologist (Super Admin only).
      */
     public function edit(PsychologistItem $psychologistItem): View
     {
         return view('psychologists.edit', [
             'psychologist' => $psychologistItem,
-            'statuses' => PsychologistItem::statuses(),
         ]);
     }
 
     /**
-     * Update an existing entry and synchronize existing counseling records.
+     * Update an existing psychologist and synchronize existing counseling records.
      */
     public function update(Request $request, PsychologistItem $psychologistItem): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150', Rule::unique('psychologists', 'name')->ignore($psychologistItem->id)],
-            'status' => ['required', 'string', Rule::in(PsychologistItem::statuses())],
-            'description' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string', Rule::in([PsychologistItem::STATUS_PSIKOLOG])],
+            'description' => ['nullable', 'string', Rule::in([PsychologistItem::SPECIALIZATION_PSIKOLOG])],
         ], [
-            'name.required' => 'Nama psikolog / asisten wajib diisi.',
-            'name.unique' => 'Nama tersebut sudah digunakan.',
-            'status.required' => 'Status personil wajib dipilih.',
-            'status.in' => 'Status personil harus Psikolog atau Asisten Psikolog.',
+            'name.required' => 'Nama psikolog wajib diisi.',
+            'name.unique' => 'Nama psikolog tersebut sudah digunakan.',
         ]);
 
         $oldName = $psychologistItem->name;
-        $psychologistItem->update($validated);
+        $psychologistItem->update([
+            'name' => $validated['name'],
+            'status' => PsychologistItem::STATUS_PSIKOLOG,
+            'description' => PsychologistItem::SPECIALIZATION_PSIKOLOG,
+        ]);
 
         if ($oldName !== $validated['name']) {
             CounselingRecord::where('counselor_name', $oldName)->update(['counselor_name' => $validated['name']]);
@@ -120,11 +108,11 @@ class PsychologistController extends Controller
 
         return redirect()
             ->route('psychologists.index')
-            ->with('success', "Data {$psychologistItem->status} \"{$psychologistItem->name}\" berhasil diperbarui.");
+            ->with('success', "Data psikolog \"{$psychologistItem->name}\" berhasil diperbarui.");
     }
 
     /**
-     * Remove an entry if not currently assigned to any counseling record.
+     * Remove a psychologist if not currently assigned to any counseling record.
      */
     public function destroy(PsychologistItem $psychologistItem): RedirectResponse
     {
@@ -134,22 +122,20 @@ class PsychologistController extends Controller
         if ($usageCount > 0) {
             return redirect()
                 ->route('psychologists.index')
-                ->with('error', "{$psychologistItem->status} \"{$psychologistItem->name}\" tidak dapat dihapus karena tercatat pada {$usageCount} data kasus.");
+                ->with('error', "Psikolog \"{$psychologistItem->name}\" tidak dapat dihapus karena tercatat pada {$usageCount} data konseling.");
         }
 
-        if ($psychologistItem->status === PsychologistItem::STATUS_PSIKOLOG
-            && PsychologistItem::where('status', PsychologistItem::STATUS_PSIKOLOG)->count() <= 1) {
+        if (PsychologistItem::count() <= 1) {
             return redirect()
                 ->route('psychologists.index')
-                ->with('error', 'Minimal harus terdapat 1 personil berstatus Psikolog aktif di dalam sistem.');
+                ->with('error', 'Minimal harus terdapat 1 pilihan psikolog aktif di dalam sistem.');
         }
 
         $name = $psychologistItem->name;
-        $status = $psychologistItem->status;
         $psychologistItem->delete();
 
         return redirect()
             ->route('psychologists.index')
-            ->with('success', "{$status} \"{$name}\" berhasil dihapus.");
+            ->with('success', "Psikolog \"{$name}\" berhasil dihapus.");
     }
 }

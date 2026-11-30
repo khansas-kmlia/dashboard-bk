@@ -31,7 +31,7 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/identitas/{identity}', [IdentityController::class, 'destroy'])->name('bk.identitas.destroy');
     });
 
-    // Pencatatan & Penanganan Kasus/Konseling Penuh + Kelola Kategori Case (Super Admin & Psikologi)
+    // Pencatatan, Rekap, Detail, Cetak Kasus & Kategori Case + CSV Detail (Super Admin & Psikologi)
     Route::middleware('role:super_admin,psikologi')->group(function (): void {
         Route::get('/kasus/tambah', [CounselingRecordController::class, 'create'])->name('bk.create');
         Route::post('/kasus', [CounselingRecordController::class, 'store'])->name('bk.store');
@@ -39,22 +39,26 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/kasus/{counselingRecord}', [CounselingRecordController::class, 'update'])->name('bk.update');
         Route::delete('/kasus/{counselingRecord}', [CounselingRecordController::class, 'destroy'])->name('bk.destroy');
 
+        Route::get('/kasus', [CounselingRecordController::class, 'index'])->name('bk.index');
+        Route::get('/kasus/{counselingRecord}', [CounselingRecordController::class, 'show'])->name('bk.show');
+        Route::get('/kasus/{counselingRecord}/cetak-laporan', [CounselingRecordController::class, 'printReport'])->name('bk.print');
+        Route::post('/kasus/{counselingRecord}/cetak-laporan', [CounselingRecordController::class, 'storePrintLog'])->name('bk.print.store');
+        Route::match(['get', 'post'], '/kasus/{counselingRecord}/download', [CounselingRecordController::class, 'downloadCaseReport'])->name('bk.download');
+
         Route::get('/kategori-case', [CaseCategoryController::class, 'index'])->name('categories.index');
         Route::post('/kategori-case', [CaseCategoryController::class, 'store'])->name('categories.store');
         Route::put('/kategori-case/{caseCategory}', [CaseCategoryController::class, 'update'])->name('categories.update');
         Route::delete('/kategori-case/{caseCategory}', [CaseCategoryController::class, 'destroy'])->name('categories.destroy');
-    });
 
-    // Rekap Data Kasus & Pencarian (Super Admin, Psikologi, Staff, Atasan)
-    Route::middleware('role:super_admin,psikologi,staff,atasan')->group(function (): void {
-        Route::get('/kasus', [CounselingRecordController::class, 'index'])->name('bk.index');
-        Route::get('/kasus/{counselingRecord}', [CounselingRecordController::class, 'show'])->name('bk.show');
-    });
-
-    // Laporan Bulanan BK (Super Admin, Psikologi, Atasan)
-    Route::middleware('role:super_admin,psikologi,atasan')->group(function (): void {
-        Route::get('/laporan-bulanan', [CounselingRecordController::class, 'monthlyReport'])->name('bk.report');
         Route::get('/laporan-bulanan/export-csv', [CounselingRecordController::class, 'exportMonthlyCsv'])->name('bk.report.csv');
+    });
+
+    // Laporan BK & Cetak Resmi Periode (Super Admin, Psikologi, Staff, Kepala Unit Bimbingan Konseling)
+    Route::middleware('role:super_admin,psikologi,staff,atasan')->group(function (): void {
+        Route::get('/laporan-bulanan', [CounselingRecordController::class, 'monthlyReport'])->name('bk.report');
+        Route::get('/laporan-bulanan/cetak', [CounselingRecordController::class, 'printPeriodReport'])->name('bk.report.print');
+        Route::post('/laporan-bulanan/cetak', [CounselingRecordController::class, 'storePeriodPrintLog'])->name('bk.report.print.store');
+        Route::match(['get', 'post'], '/laporan-bulanan/download', [CounselingRecordController::class, 'downloadPeriodReport'])->name('bk.report.download');
     });
 
     // Manajemen Akun Pengguna & Master Data (Hanya Super Admin)

@@ -221,7 +221,7 @@
                         <tr>
                             <th scope="col" class="py-3.5 pl-6 pr-3">Identitas</th>
                             <th scope="col" class="px-3 py-3.5">Masalah / Case</th>
-                            <th scope="col" class="px-3 py-3.5">Tanggal Kejadian & Konseling</th>
+                            <th scope="col" class="px-3 py-3.5">Tanggal Konseling</th>
                             <th scope="col" class="px-3 py-3.5">Penanganan, Tindak Lanjut & Rangkuman</th>
                             <th scope="col" class="px-3 py-3.5">Status</th>
                             <th scope="col" class="py-3.5 pl-3 pr-6 text-right">Aksi</th>
@@ -271,15 +271,9 @@
                                 </td>
 
                                 <td class="px-3 py-4 whitespace-nowrap text-xs">
-                                    <div class="space-y-2">
-                                        <div class="bg-rose-50/60 border border-rose-100 rounded-lg px-2.5 py-1.5">
-                                            <span class="block text-[10px] font-semibold uppercase tracking-wider text-rose-600">Tgl Kejadian</span>
-                                            <span class="font-bold text-slate-800">{{ $record->incident_date->locale('id')->translatedFormat('d M Y') }}</span>
-                                        </div>
-                                        <div class="bg-sky-50/60 border border-sky-100 rounded-lg px-2.5 py-1.5">
-                                            <span class="block text-[10px] font-semibold uppercase tracking-wider text-sky-600">Tgl Konseling</span>
-                                            <span class="font-bold text-slate-800">{{ $record->counseling_date->locale('id')->translatedFormat('d M Y') }}</span>
-                                        </div>
+                                    <div class="bg-sky-50/60 border border-sky-100 rounded-lg px-2.5 py-1.5">
+                                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-sky-600">Tgl Konseling</span>
+                                        <span class="font-bold text-slate-800">{{ $record->counseling_date->locale('id')->translatedFormat('d M Y') }}</span>
                                     </div>
                                 </td>
 

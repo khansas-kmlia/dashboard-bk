@@ -26,24 +26,28 @@ class DatabaseSeeder extends Seeder
         $defaultUsers = [
             [
                 'name' => 'Administrator Utama BK',
+                'nip' => '198001012005011001',
                 'email' => 'superadmin@bk.sch.id',
                 'role' => UserRole::SuperAdmin->value,
                 'password' => Hash::make('password'),
             ],
             [
                 'name' => 'Dra. Hj. Siti Nurhaliza, M.Pd. (Psikologi)',
+                'nip' => '198204122008012002',
                 'email' => 'psikologi@bk.sch.id',
                 'role' => UserRole::Psikologi->value,
                 'password' => Hash::make('password'),
             ],
             [
                 'name' => 'Andi Saputra, A.Md. (Staff TU/BK)',
+                'nip' => '198706152010011003',
                 'email' => 'staff@bk.sch.id',
                 'role' => UserRole::Staff->value,
                 'password' => Hash::make('password'),
             ],
             [
-                'name' => 'Drs. H. Mulyono, M.M. (Kepala Sekolah)',
+                'name' => 'Drs. H. Mulyono, M.M.',
+                'nip' => '197503202000011004',
                 'email' => 'atasan@bk.sch.id',
                 'role' => UserRole::Atasan->value,
                 'password' => Hash::make('password'),
@@ -52,7 +56,7 @@ class DatabaseSeeder extends Seeder
 
         foreach ($defaultUsers as $userData) {
             User::updateOrCreate(
-                ['email' => $userData['email']],
+                ['nip' => $userData['nip']],
                 $userData
             );
         }
@@ -233,7 +237,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Monitoring->value,
                 'counseling_date' => $currentMonth.'-02',
                 'counseling_summary' => 'Siswa mengakui sering bermain game online hingga pukul 01.00 dini hari sehingga sulit bangun pagi. Siswa berkomitmen membuat jadwal tidur teratur dan menyerahkan HP kepada orang tua malam hari.',
-                'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+                'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.$now->format('Ym').'-002',
@@ -254,7 +258,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Monitoring->value,
                 'counseling_date' => $currentMonth.'-02',
                 'counseling_summary' => 'Siswa merasa lebih tenang setelah memetakan portofolio dan alternatif program studi seperti Desain Produk/Teknologi Biomedis yang menjembatani minat dan harapan keluarga.',
-                'counselor_name' => 'Budi Santoso, S.Pd., Kons.',
+                'counselor_name' => 'Revina Mariska, M.Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.$now->format('Ym').'-003',
@@ -275,7 +279,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Resolved->value,
                 'counseling_date' => $currentMonth.'-01',
                 'counseling_summary' => 'Kedua pegawai menyadari kesalahpahaman berawal dari pesan teks yang kurang tepat. Keduanya telah saling memaafkan dan menandatangani kesepakatan damai.',
-                'counselor_name' => 'Rina Kartika, S.Psi.',
+                'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.$now->format('Ym').'-004',
@@ -296,7 +300,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Monitoring->value,
                 'counseling_date' => $currentMonth.'-02',
                 'counseling_summary' => 'Taruna menyadari kelalaiannya dan berjanji mematuhi seluruh peraturan disiplin ksatrian.',
-                'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+                'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.$now->format('Ym').'-005',
@@ -317,7 +321,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Monitoring->value,
                 'counseling_date' => $currentMonth.'-02',
                 'counseling_summary' => 'Taruna kesulitan membagi waktu antara kegiatan fisik dan akademik. Setelah menyusun time table baru, motivasi belajar kembali meningkat.',
-                'counselor_name' => 'Budi Santoso, S.Pd., Kons.',
+                'counselor_name' => 'Revina Mariska, M.Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.$now->format('Ym').'-006',
@@ -338,7 +342,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Resolved->value,
                 'counseling_date' => $currentMonth.'-02',
                 'counseling_summary' => 'Pegawai merasa sangat terbantu secara moril setelah sesi konseling dan siap kembali fokus menjalankan tupoksi.',
-                'counselor_name' => 'Rina Kartika, S.Psi.',
+                'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.str_replace('-', '', $prevMonth).'-001',
@@ -359,7 +363,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Resolved->value,
                 'counseling_date' => $prevMonth.'-15',
                 'counseling_summary' => 'Pegawai memahami aturan ketertiban lingkungan kantor dan berkomitmen selalu parkir di tempat yang telah disediakan.',
-                'counselor_name' => 'Dra. Hj. Siti Nurhaliza, M.Pd.',
+                'counselor_name' => 'Bella Kissela, M. Psi., Psikolog.',
             ],
             [
                 'case_code' => 'BK-'.str_replace('-', '', $prevMonth).'-002',
@@ -380,7 +384,7 @@ class DatabaseSeeder extends Seeder
                 'status' => CaseStatus::Resolved->value,
                 'counseling_date' => $prevMonth.'-21',
                 'counseling_summary' => 'Taruna berhasil menyusun jadwal delegasi tugas staf resimen sehingga seluruh target akademik terpenuhi secara optimal.',
-                'counselor_name' => 'Budi Santoso, S.Pd., Kons.',
+                'counselor_name' => 'Revina Mariska, M.Psi., Psikolog.',
             ],
         ];
 

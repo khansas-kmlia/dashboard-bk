@@ -18,7 +18,7 @@ enum UserRole: string
             self::SuperAdmin => 'Super Admin',
             self::Psikologi => 'Psikologi / Konselor',
             self::Staff => 'Staff Administrasi',
-            self::Atasan => 'Atasan / Pimpinan',
+            self::Atasan => 'Kepala Unit Bimbingan Konseling',
         };
     }
 
@@ -28,10 +28,10 @@ enum UserRole: string
     public function description(): string
     {
         return match ($this) {
-            self::SuperAdmin => 'Akses penuh ke seluruh fitur, Identitas, Kasus/Konseling, Rekap, Laporan & Manajemen Akun',
-            self::Psikologi => 'Akses penuh Identitas, Kasus/Konseling, Rekap & Laporan Bulanan (kecuali Manajemen Akun)',
-            self::Staff => 'Hanya akses pencatatan/kelola Identitas dan melihat Rekap Kasus',
-            self::Atasan => 'Hanya akses Rekap Kasus dan Laporan Bulanan BK',
+            self::SuperAdmin => 'Akses penuh ke seluruh fitur: Identitas, Kasus & Konseling, Rekap, Cetak, Laporan, Master Data & Akun',
+            self::Psikologi => 'Akses penuh Identitas, Rekap & Pencatatan Kasus, Hasil Konseling, Cetak Lembar Rekam Kasus & Laporan',
+            self::Staff => 'Akses menu Identitas dan laporan BK agregat tanpa melihat detail maupun sekilas rekam kasus / hasil konseling',
+            self::Atasan => 'Akses statistik umum & ringkasan agregat layanan tanpa akses detail kasus / rekam medis',
         };
     }
 
@@ -48,4 +48,3 @@ enum UserRole: string
         };
     }
 }
-

@@ -88,14 +88,13 @@ class StoreCounselingRecordRequest extends FormRequest
             'problem_description' => ['required', 'string'],
             'counseling_result' => ['nullable', 'string'],
             'severity' => ['required', Rule::enum(CaseSeverity::class)],
-            'incident_date' => ['required', 'date'],
             'handling_action' => ['required', 'string'],
             'follow_up' => ['nullable', 'string'],
             'status' => ['required', 'string', Rule::in(CaseStatusItem::names())],
-            'counseling_date' => ['required', 'date', 'after_or_equal:incident_date'],
+            'counseling_date' => ['required', 'date'],
             'counseling_summary' => ['required', 'string'],
-            'counselor_name' => ['required', 'string', Rule::in(PsychologistItem::psychologistNames())],
-            'assistant_psychologist_name' => ['nullable', 'string', Rule::in(PsychologistItem::assistantNames())],
+            'counselor_name' => ['required', 'string', Rule::in(PsychologistItem::names())],
+            'assistant_psychologist_name' => ['nullable', 'string', Rule::in(PsychologistItem::names()), 'different:counselor_name'],
             'documentation_photos' => ['nullable', 'array', 'max:10'],
             'documentation_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_photos' => ['nullable', 'array'],
@@ -146,6 +145,7 @@ class StoreCounselingRecordRequest extends FormRequest
     {
         return [
             'counseling_date.after_or_equal' => 'Tanggal konseling harus sama dengan atau setelah tanggal kejadian.',
+            'assistant_psychologist_name.different' => 'Pilihan asisten psikolog tidak boleh sama dengan psikolog yang dipilih.',
         ];
     }
 }

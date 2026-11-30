@@ -27,6 +27,7 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'nip' => fake()->unique()->numerify('19################'),
             'email' => fake()->unique()->safeEmail(),
             'role' => UserRole::SuperAdmin->value,
             'email_verified_at' => now(),

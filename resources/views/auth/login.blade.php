@@ -40,51 +40,51 @@
                     Portal Administrasi Jurnal Layanan Konseling (C-AJI)
                 </h1>
                 <p class="mt-2.5 text-sm text-sky-100/90 leading-relaxed">
-                    Silakan masuk menggunakan akun sesuai peran dan kewenangan Anda. Klik salah satu kartu akun demo di bawah untuk mengisi kredensial otomatis:
+                    Masuk menggunakan <strong>NIP</strong> dan kata sandi sesuai peran Anda. Data kasus &amp; hasil konseling dijaga kerahasiaannya dan hanya dapat diakses oleh akun Psikologi.
                 </p>
 
                 <!-- Quick Demo Login Cards -->
                 <div class="mt-6 space-y-2.5">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Pilih Akun Demo (Klik untuk isi otomatis):</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Pilih Akun Demo (Klik untuk isi NIP otomatis):</p>
 
                     <button type="button"
-                            onclick="fillCredentials('superadmin@bk.sch.id', 'password')"
+                            onclick="fillCredentials('198001012005011001', 'password')"
                             class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-sm text-white group-hover:text-sky-200">1. Super Admin</span>
-                            <span class="text-[11px] font-mono bg-sky-500/40 px-2 py-0.5 rounded text-sky-100">superadmin@bk.sch.id</span>
+                            <span class="text-[11px] font-mono bg-sky-500/40 px-2 py-0.5 rounded text-sky-100">NIP: 198001012005011001</span>
                         </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Akses penuh: Identitas, Kasus & Konseling, Rekap, Laporan Bulanan & Manajemen Akun.</p>
+                        <p class="text-xs text-sky-100/80 mt-1">Akses penuh ke seluruh fitur, rekam kasus, cetak resmi &amp; manajemen data.</p>
                     </button>
 
                     <button type="button"
-                            onclick="fillCredentials('psikologi@bk.sch.id', 'password')"
+                            onclick="fillCredentials('198204122008012002', 'password')"
                             class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-sm text-white group-hover:text-emerald-200">2. Psikologi / Konselor</span>
-                            <span class="text-[11px] font-mono bg-emerald-500/40 px-2 py-0.5 rounded text-emerald-100">psikologi@bk.sch.id</span>
+                            <span class="text-[11px] font-mono bg-emerald-500/40 px-2 py-0.5 rounded text-emerald-100">NIP: 198204122008012002</span>
                         </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Semua akses (Identitas, Pencatatan Kasus/Konseling, Rekap & Laporan) kecuali Manajemen Akun.</p>
+                        <p class="text-xs text-sky-100/80 mt-1">Satu-satunya role dengan akses penuh Kasus, Hasil Konseling, Rekap, Cetak Lembar Rekam Kasus &amp; Laporan.</p>
                     </button>
 
                     <button type="button"
-                            onclick="fillCredentials('staff@bk.sch.id', 'password')"
+                            onclick="fillCredentials('198706152010011003', 'password')"
                             class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-sm text-white group-hover:text-amber-200">3. Staff Administrasi</span>
-                            <span class="text-[11px] font-mono bg-amber-500/40 px-2 py-0.5 rounded text-amber-100">staff@bk.sch.id</span>
+                            <span class="text-[11px] font-mono bg-amber-500/40 px-2 py-0.5 rounded text-amber-100">NIP: 198706152010011003</span>
                         </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Hanya akses menu Pencatatan Identitas dan Rekap Kasus.</p>
+                        <p class="text-xs text-sky-100/80 mt-1">Akses menu Identitas umum &amp; laporan BK agregat tanpa rekam medis / hasil konseling.</p>
                     </button>
 
                     <button type="button"
-                            onclick="fillCredentials('atasan@bk.sch.id', 'password')"
+                            onclick="fillCredentials('197503202000011004', 'password')"
                             class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-sm text-white group-hover:text-purple-200">4. Atasan / Pimpinan</span>
-                            <span class="text-[11px] font-mono bg-purple-500/40 px-2 py-0.5 rounded text-purple-100">atasan@bk.sch.id</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-white group-hover:text-purple-200">4. Kepala Unit Bimbingan Konseling</span>
+                            <span class="text-[11px] font-mono bg-purple-500/40 px-2 py-0.5 rounded text-purple-100">NIP: 197503202000011004</span>
                         </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Hanya akses menu Rekap Kasus dan Laporan Bulanan BK.</p>
+                        <p class="text-xs text-sky-100/80 mt-1">Melihat ringkasan &amp; statistik umum agregat tanpa data detail kasus / rekam medis.</p>
                     </button>
                 </div>
             </div>
@@ -100,7 +100,7 @@
             <div class="max-w-md mx-auto w-full">
                 <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Masuk ke C-AJI</h2>
                 <p class="text-xs text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Counseling Administration Journal of Intelligence</p>
-                <p class="text-xs text-slate-500 mt-1">Masukkan email dan kata sandi akun Anda untuk melanjutkan</p>
+                <p class="text-xs text-slate-500 mt-1">Masukkan NIP dan kata sandi akun Anda untuk melanjutkan</p>
 
                 @if (session('success'))
                     <div class="mt-5 rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs font-medium text-emerald-800">
@@ -120,15 +120,15 @@
                     @csrf
 
                     <div>
-                        <label for="email" class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Email</label>
-                        <input type="email"
-                               name="email"
-                               id="email"
+                        <label for="nip" class="block text-xs font-bold text-slate-700 mb-1.5">NIP</label>
+                        <input type="text"
+                               name="nip"
+                               id="nip"
                                required
                                autofocus
-                               value="{{ old('email', 'superadmin@bk.sch.id') }}"
-                               placeholder="nama@bk.sch.id"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                               value="{{ old('nip', '198001012005011001') }}"
+                               placeholder="Masukkan NIP Anda"
+                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-mono text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     </div>
 
                     <div>
@@ -167,16 +167,14 @@
                                 <tr>
                                     <th class="p-2">Role</th>
                                     <th class="p-2 text-center">Identitas</th>
-                                    <th class="p-2 text-center">Rekap</th>
-                                    <th class="p-2 text-center">Konseling</th>
-                                    <th class="p-2 text-center">Laporan</th>
-                                    <th class="p-2 text-center">Akun</th>
+                                    <th class="p-2 text-center">Kasus &amp; Cetak</th>
+                                    <th class="p-2 text-center">Statistik Umum</th>
+                                    <th class="p-2 text-center">Akun &amp; Master</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200 text-slate-700">
                                 <tr>
                                     <td class="p-2 font-bold">Super Admin</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
@@ -187,21 +185,18 @@
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-rose-400">&times;</td>
                                 </tr>
                                 <tr>
                                     <td class="p-2 font-bold">Staff</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
+                                    <td class="p-2 text-center text-rose-400">&times;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
                                     <td class="p-2 text-center text-rose-400">&times;</td>
                                 </tr>
                                 <tr>
-                                    <td class="p-2 font-bold">Atasan</td>
+                                    <td class="p-2 font-bold">Kepala Unit BK</td>
                                     <td class="p-2 text-center text-rose-400">&times;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-rose-400">&times;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-rose-400">&times;</td>
@@ -215,11 +210,10 @@
     </div>
 
     <script>
-        function fillCredentials(email, password) {
-            document.getElementById('email').value = email;
+        function fillCredentials(nip, password) {
+            document.getElementById('nip').value = nip;
             document.getElementById('password').value = password;
         }
     </script>
 </body>
 </html>
-

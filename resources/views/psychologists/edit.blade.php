@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page_title', 'Edit Pilihan Psikolog')
-@section('page_subtitle', 'Khusus Super Admin: Perbarui nama, status, atau spesialisasi — ' . $psychologist->name)
+@section('page_subtitle', 'Khusus Super Admin: Perbarui nama psikolog — ' . $psychologist->name)
 
 @section('content')
 <div class="max-w-3xl space-y-6">
@@ -9,7 +9,7 @@
         <a href="{{ route('psychologists.index') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700 mb-1">
             <span>&larr; Kembali ke Master Pilihan Psikolog</span>
         </a>
-        <h1 class="text-xl font-extrabold text-slate-900">Edit Data Psikolog / Asisten Psikolog</h1>
+        <h1 class="text-xl font-extrabold text-slate-900">Edit Data Psikolog</h1>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
@@ -29,46 +29,44 @@
 
             <div>
                 <label for="name" class="block text-xs font-bold text-slate-700 mb-1.5">
-                    Nama Lengkap & Gelar <span class="text-rose-500">*</span>
+                    Nama Psikolog (beserta gelar) <span class="text-rose-500">*</span>
                 </label>
                 <input type="text"
                        name="name"
                        id="name"
                        required
                        value="{{ old('name', $psychologist->name) }}"
-                       placeholder="Contoh: Dr. Maya Puspita, M.Psi., Psikolog"
+                       placeholder="Contoh: Bella Kissela, M. Psi., Psikolog."
                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                 <p class="text-[11px] text-slate-500 mt-1">
-                    Perubahan nama akan otomatis disinkronkan ke seluruh data kasus terkait.
+                    Perubahan nama akan otomatis disinkronkan ke seluruh data konseling terkait.
                 </p>
             </div>
 
-            <div>
-                <label for="status" class="block text-xs font-bold text-slate-700 mb-1.5">
-                    Status <span class="text-rose-500">*</span>
-                </label>
-                <select name="status"
-                        id="status"
-                        required
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
-                    @foreach ($statuses as $statusOption)
-                        <option value="{{ $statusOption }}" @selected(old('status', $psychologist->status) === $statusOption)>
-                            {{ $statusOption }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="status" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Status <span class="text-rose-500">*</span>
+                    </label>
+                    <select name="status"
+                            id="status"
+                            required
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        <option value="Psikolog" selected>Psikolog</option>
+                    </select>
+                </div>
 
-            <div>
-                <label for="description" class="block text-xs font-bold text-slate-700 mb-1.5">
-                    Spesialisasi / Keterangan
-                </label>
-                <input type="text"
-                       name="description"
-                       id="description"
-                       value="{{ old('description', $psychologist->description) }}"
-                       placeholder="Contoh: Psikolog Klinis / Asesmen & Dokumentasi"
-                       class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                <div>
+                    <label for="description" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Spesialisasi / Jabatan <span class="text-rose-500">*</span>
+                    </label>
+                    <select name="description"
+                            id="description"
+                            required
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        <option value="Psikolog" selected>Psikolog</option>
+                    </select>
+                </div>
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
