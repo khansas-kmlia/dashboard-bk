@@ -126,7 +126,7 @@
         <div class="px-6 py-4 border-b border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
                 <h3 class="text-base font-bold text-slate-900">Daftar Kategori Case Aktif</h3>
-                <p class="text-xs text-slate-500">Ubah nama kategori, warna badge, atau deskripsi secara langsung pada baris tabel di bawah</p>
+                <p class="text-xs text-slate-500">Klik tombol Edit pada baris kategori untuk mengubah nama, warna label, atau deskripsinya (otomatis tersinkron ke seluruh kasus)</p>
             </div>
         </div>
 
@@ -155,34 +155,16 @@
                                 </span>
                             </td>
 
-                            <td class="px-3 py-3.5">
-                                <input type="text"
-                                       name="name"
-                                       form="update-category-{{ $category->id }}"
-                                       value="{{ $category->name }}"
-                                       required
-                                       class="w-full min-w-[200px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-sky-500 focus:outline-none">
+                            <td class="px-3 py-3.5 font-bold text-slate-900">
+                                {{ $category->name }}
                             </td>
 
-                            <td class="px-3 py-3.5">
-                                <select name="color"
-                                        form="update-category-{{ $category->id }}"
-                                        class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none">
-                                    @foreach ($colorThemes as $colorKey => $theme)
-                                        <option value="{{ $colorKey }}" @selected($category->color === $colorKey)>
-                                            {{ $theme['label'] }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                            <td class="px-3 py-3.5 text-slate-700 font-medium whitespace-nowrap">
+                                {{ $colorThemes[$category->color]['label'] ?? ucfirst($category->color) }}
                             </td>
 
-                            <td class="px-3 py-3.5">
-                                <input type="text"
-                                       name="description"
-                                       form="update-category-{{ $category->id }}"
-                                       value="{{ $category->description }}"
-                                       placeholder="Deskripsi kategori..."
-                                       class="w-full min-w-[220px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:border-sky-500 focus:outline-none">
+                            <td class="px-3 py-3.5 text-slate-600 max-w-md">
+                                {{ $category->description ?: '-' }}
                             </td>
 
                             <td class="px-3 py-3.5 text-center whitespace-nowrap">
@@ -194,22 +176,16 @@
 
                             <td class="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
-                                    <form id="update-category-{{ $category->id }}"
-                                          action="{{ route('categories.update', $category) }}"
-                                          method="POST"
-                                          class="inline">
-                                        @csrf
-                                        @method('PUT')
-                                        <button type="submit"
-                                                class="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors cursor-pointer">
-                                            Simpan
-                                        </button>
-                                    </form>
+                                    <a href="{{ route('categories.edit', $category) }}"
+                                       class="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors">
+                                        Edit
+                                    </a>
 
                                     <form action="{{ route('categories.destroy', $category) }}"
                                           method="POST"
                                           class="inline"
-                                          onsubmit="return confirm('Hapus kategori {{ $category->name }}?');">
+                                          data-category-name="{{ $category->name }}"
+                                          onsubmit="return confirm('Hapus kategori ' + this.dataset.categoryName + '?');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"

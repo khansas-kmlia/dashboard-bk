@@ -110,7 +110,7 @@
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200/80 bg-slate-50/50">
             <h3 class="text-base font-bold text-slate-900">Daftar Pilihan Prodi Aktif</h3>
-            <p class="text-xs text-slate-500">Ubah nama pilihan Prodi atau keterangannya secara langsung pada baris tabel di bawah (otomatis tersinkron ke data Identitas & Kasus)</p>
+            <p class="text-xs text-slate-500">Klik tombol Edit pada baris Prodi untuk mengubah nama atau keterangannya (otomatis tersinkron ke data Identitas &amp; Kasus)</p>
         </div>
 
         <div class="overflow-x-auto">
@@ -132,21 +132,11 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-3.5 pl-6 pr-3 font-bold text-slate-500">{{ $loop->iteration }}</td>
-                            <td class="px-3 py-3.5">
-                                <input type="text"
-                                       name="name"
-                                       form="update-prodi-{{ $item->id }}"
-                                       value="{{ $item->name }}"
-                                       required
-                                       class="w-full min-w-[180px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-sky-500 focus:outline-none">
+                            <td class="px-3 py-3.5 font-bold text-slate-900 whitespace-nowrap">
+                                {{ $item->name }}
                             </td>
-                            <td class="px-3 py-3.5">
-                                <input type="text"
-                                       name="description"
-                                       form="update-prodi-{{ $item->id }}"
-                                       value="{{ $item->description }}"
-                                       placeholder="Keterangan prodi..."
-                                       class="w-full min-w-[240px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:border-sky-500 focus:outline-none">
+                            <td class="px-3 py-3.5 text-slate-600 max-w-md">
+                                {{ $item->description ?: '-' }}
                             </td>
                             <td class="px-3 py-3.5 text-center whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
@@ -162,22 +152,16 @@
                             </td>
                             <td class="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
-                                    <form id="update-prodi-{{ $item->id }}"
-                                          action="{{ route('prodi.update', $item) }}"
-                                          method="POST"
-                                          class="inline">
-                                        @csrf
-                                        @method('PUT')
-                                        <button type="submit"
-                                                class="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors cursor-pointer">
-                                            Simpan
-                                        </button>
-                                    </form>
+                                    <a href="{{ route('prodi.edit', $item) }}"
+                                       class="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors">
+                                        Edit
+                                    </a>
 
                                     <form action="{{ route('prodi.destroy', $item) }}"
                                           method="POST"
                                           class="inline"
-                                          onsubmit="return confirm('Hapus pilihan Prodi {{ $item->name }}?');">
+                                          data-prodi-name="{{ $item->name }}"
+                                          onsubmit="return confirm('Hapus pilihan Prodi ' + this.dataset.prodiName + '?');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"

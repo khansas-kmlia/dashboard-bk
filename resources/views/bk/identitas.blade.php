@@ -22,6 +22,21 @@
         @include('bk._identitas_form')
     </form>
 
+    @include('bk._export_import_panel', [
+        'title' => 'Export & Import Data Identitas',
+        'description' => 'Unduh seluruh data identitas ke file CSV/Excel atau impor data identitas secara massal menggunakan file CSV.',
+        'columnHint' => 'Kolom wajib impor: full_name, gender (Laki-laki/Perempuan). File hasil Export dapat diedit dan diimpor kembali.',
+        'exportUrl' => route('bk.identitas.export', array_filter([
+            'search' => $search,
+            'prodi' => $prodiFilter,
+            'tingkat' => $tingkatFilter,
+        ])),
+        'exportLabel' => 'Export Identitas (CSV)',
+        'templateUrl' => route('bk.identitas.template'),
+        'importUrl' => route('bk.identitas.import'),
+        'importLabel' => 'Import CSV',
+    ])
+
     <!-- Direktori Identitas Terdaftar -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div class="p-6 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-50/50">

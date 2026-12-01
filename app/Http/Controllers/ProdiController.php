@@ -63,6 +63,16 @@ class ProdiController extends Controller
     }
 
     /**
+     * Show the form for editing the specified Prodi option.
+     */
+    public function edit(ProdiItem $prodiItem): View
+    {
+        return view('prodi.edit', [
+            'prodiItem' => $prodiItem,
+        ]);
+    }
+
+    /**
      * Update an existing Prodi option and synchronize existing records.
      */
     public function update(Request $request, ProdiItem $prodiItem): RedirectResponse

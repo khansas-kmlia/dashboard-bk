@@ -55,6 +55,17 @@ class CaseCategoryController extends Controller
     }
 
     /**
+     * Show the form for editing the specified case category.
+     */
+    public function edit(CaseCategoryItem $caseCategory): View
+    {
+        return view('categories.edit', [
+            'category' => $caseCategory,
+            'colorThemes' => CaseCategoryItem::colorThemes(),
+        ]);
+    }
+
+    /**
      * Update an existing case category and synchronize existing counseling records.
      */
     public function update(Request $request, CaseCategoryItem $caseCategory): RedirectResponse

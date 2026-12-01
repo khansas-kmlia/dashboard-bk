@@ -21,6 +21,17 @@ Route::middleware('auth')->group(function (): void {
     // Dashboard Utama (Semua Role)
     Route::get('/', [CounselingRecordController::class, 'dashboard'])->name('bk.dashboard');
 
+    // Export & Import Identitas dan Rekap Data Kasus (Hanya Super Admin; didaftarkan sebelum route parameter)
+    Route::middleware('role:super_admin')->group(function (): void {
+        Route::get('/identitas/export', [IdentityController::class, 'exportCsv'])->name('bk.identitas.export');
+        Route::get('/identitas/template', [IdentityController::class, 'downloadTemplate'])->name('bk.identitas.template');
+        Route::post('/identitas/import', [IdentityController::class, 'importCsv'])->name('bk.identitas.import');
+
+        Route::get('/kasus/export', [CounselingRecordController::class, 'exportCasesCsv'])->name('bk.export');
+        Route::get('/kasus/template', [CounselingRecordController::class, 'downloadCaseTemplate'])->name('bk.template');
+        Route::post('/kasus/import', [CounselingRecordController::class, 'importCasesCsv'])->name('bk.import');
+    });
+
     // Pencatatan & Kelola Identitas + Input Pencatatan Konseling Baru (Super Admin, Psikologi, Staff)
     Route::middleware('role:super_admin,psikologi,staff')->group(function (): void {
         Route::get('/identitas', [IdentityController::class, 'index'])->name('bk.identitas');
@@ -48,6 +59,7 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/kategori-case', [CaseCategoryController::class, 'index'])->name('categories.index');
         Route::post('/kategori-case', [CaseCategoryController::class, 'store'])->name('categories.store');
+        Route::get('/kategori-case/{caseCategory}/edit', [CaseCategoryController::class, 'edit'])->name('categories.edit');
         Route::put('/kategori-case/{caseCategory}', [CaseCategoryController::class, 'update'])->name('categories.update');
         Route::delete('/kategori-case/{caseCategory}', [CaseCategoryController::class, 'destroy'])->name('categories.destroy');
 
@@ -71,6 +83,7 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/master-prodi', [ProdiController::class, 'index'])->name('prodi.index');
         Route::post('/master-prodi', [ProdiController::class, 'store'])->name('prodi.store');
+        Route::get('/master-prodi/{prodiItem}/edit', [ProdiController::class, 'edit'])->name('prodi.edit');
         Route::put('/master-prodi/{prodiItem}', [ProdiController::class, 'update'])->name('prodi.update');
         Route::delete('/master-prodi/{prodiItem}', [ProdiController::class, 'destroy'])->name('prodi.destroy');
 

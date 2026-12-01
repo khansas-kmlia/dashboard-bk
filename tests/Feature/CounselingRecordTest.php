@@ -434,6 +434,24 @@ class CounselingRecordTest extends TestCase
 
         $category = \App\Models\CaseCategoryItem::where('name', 'Kesehatan Mental & Emosi')->firstOrFail();
 
+        $this->actingAs($psikologi)
+            ->get(route('categories.index'))
+            ->assertOk()
+            ->assertSee(route('categories.edit', $category), false)
+            ->assertSee('Edit');
+
+        $this->actingAs($psikologi)
+            ->get(route('categories.edit', $category))
+            ->assertOk()
+            ->assertSee('Edit Kategori Case')
+            ->assertSee('Kesehatan Mental & Emosi')
+            ->assertSee(route('categories.update', $category), false);
+
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $this->actingAs($staff)
+            ->get(route('categories.edit', $category))
+            ->assertForbidden();
+
         // Rename the category and verify existing record is automatically synchronized
         $this->actingAs($psikologi)
             ->put(route('categories.update', $category), [
@@ -640,6 +658,23 @@ class CounselingRecordTest extends TestCase
         // Rename custom Prodi and verify existing Identity syncs
         $prodiItem = ProdiItem::where('name', 'Kontra Intelijen')->firstOrFail();
         $identity = Identity::factory()->create(['prodi' => 'Kontra Intelijen']);
+
+        $this->actingAs($superAdmin)
+            ->get(route('prodi.index'))
+            ->assertOk()
+            ->assertSee(route('prodi.edit', $prodiItem), false)
+            ->assertSee('Edit');
+
+        $this->actingAs($superAdmin)
+            ->get(route('prodi.edit', $prodiItem))
+            ->assertOk()
+            ->assertSee('Edit Pilihan Prodi')
+            ->assertSee('Kontra Intelijen')
+            ->assertSee(route('prodi.update', $prodiItem), false);
+
+        $this->actingAs($psikologi)
+            ->get(route('prodi.edit', $prodiItem))
+            ->assertForbidden();
 
         $this->actingAs($superAdmin)
             ->put(route('prodi.update', $prodiItem), [
@@ -1756,6 +1791,127 @@ class CounselingRecordTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_super_admin_can_export_and_import_identities_and_counseling_records(): void
+    {
+        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        // Only Super Admin sees Export & Import panels on Identitas, Rekap Data Kasus, and Pencatatan Konseling
+        $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
+        $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
+        $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk()->assertSee('Export Kasus (CSV)');
+
+        $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk()->assertDontSee('Export Identitas (CSV)');
+        $this->actingAs($psikologi)->get(route('bk.index'))->assertOk()->assertDontSee('Export Kasus (CSV)');
+        $this->actingAs($staff)->get(route('bk.identitas'))->assertOk()->assertDontSee('Export Identitas (CSV)');
+
+        foreach ([$psikologi, $staff, $atasan] as $nonSuperAdmin) {
+            $this->actingAs($nonSuperAdmin)->get(route('bk.identitas.export'))->assertForbidden();
+            $this->actingAs($nonSuperAdmin)->get(route('bk.identitas.template'))->assertForbidden();
+            $this->actingAs($nonSuperAdmin)->post(route('bk.identitas.import'))->assertForbidden();
+            $this->actingAs($nonSuperAdmin)->get(route('bk.export'))->assertForbidden();
+            $this->actingAs($nonSuperAdmin)->get(route('bk.template'))->assertForbidden();
+            $this->actingAs($nonSuperAdmin)->post(route('bk.import'))->assertForbidden();
+        }
+
+        // Seed existing Identity & Record and verify CSV Export + Template
+        $existingIdentity = Identity::factory()->create([
+            'full_name' => 'Taruna Eksport',
+            'cover_name' => 'Bayangan Timur',
+            'gender' => 'Laki-laki',
+            'prodi' => 'Agen',
+            'tingkat' => 'Muda',
+        ]);
+
+        $counselorName = PsychologistItem::names()[0] ?? 'Bella Kissela, M. Psi., Psikolog.';
+        $existingRecord = CounselingRecord::factory()->create([
+            'identity_id' => $existingIdentity->id,
+            'student_name' => 'Taruna Eksport',
+            'case_category' => CaseCategory::Akademik->value,
+            'case_title' => 'Masalah Fokus Belajar',
+            'severity' => CaseSeverity::Medium->value,
+            'status' => CaseStatus::Monitoring->value,
+            'counselor_name' => $counselorName,
+        ]);
+
+        $identitasExport = $this->actingAs($superAdmin)->get(route('bk.identitas.export'));
+        $identitasExport->assertOk();
+        $identitasCsv = $identitasExport->streamedContent();
+        $this->assertStringContainsString('full_name,cover_name', $identitasCsv);
+        $this->assertStringContainsString('Taruna Eksport', $identitasCsv);
+
+        $identitasTemplate = $this->actingAs($superAdmin)->get(route('bk.identitas.template'));
+        $identitasTemplate->assertOk();
+        $this->assertStringContainsString('full_name', $identitasTemplate->streamedContent());
+
+        // Import Identity CSV (with semicolon delimiter to mirror Excel ID locale, creating 1 & updating 1)
+        $identityCsvContent = implode("\n", [
+            'full_name;cover_name;birth_place;birth_date;gender;prodi;tingkat;email',
+            'Taruna Eksport;Bayangan Timur;Bandung;2004-06-15;Laki-laki;Agen;Madya;taruna.update@caji.ac.id',
+            'Sari Puspita;Melati Putih;Surabaya;2005-08-20;Perempuan;Analis;Muda;sari@caji.ac.id',
+        ]);
+        $identityFile = UploadedFile::fake()->createWithContent('identitas.csv', $identityCsvContent);
+
+        $this->actingAs($superAdmin)
+            ->post(route('bk.identitas.import'), ['import_file' => $identityFile])
+            ->assertRedirect(route('bk.identitas'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('identities', [
+            'full_name' => 'Taruna Eksport',
+            'tingkat' => 'Madya',
+            'email' => 'taruna.update@caji.ac.id',
+        ]);
+        $this->assertDatabaseHas('identities', [
+            'full_name' => 'Sari Puspita',
+            'cover_name' => 'Melati Putih',
+            'prodi' => 'Analis',
+        ]);
+
+        // Export Case CSV & Template
+        $caseExport = $this->actingAs($superAdmin)->get(route('bk.export'));
+        $caseExport->assertOk();
+        $caseCsv = $caseExport->streamedContent();
+        $this->assertStringContainsString('case_code,student_name', $caseCsv);
+        $this->assertStringContainsString($existingRecord->case_code, $caseCsv);
+
+        $caseTemplate = $this->actingAs($superAdmin)->get(route('bk.template'));
+        $caseTemplate->assertOk();
+        $this->assertStringContainsString('counseling_summary', $caseTemplate->streamedContent());
+
+        // Import Case CSV (updating existing by case_code + creating 1 linked to Sari Puspita)
+        $akademikCat = CaseCategory::Akademik->value;
+        $resolvedStatus = CaseStatus::Resolved->value;
+        $monitoringStatus = CaseStatus::Monitoring->value;
+        $caseCsvContent = implode("\n", [
+            'case_code,student_name,student_id_number,homeroom_teacher,student_class,student_grade,gender,case_category,case_title,problem_description,counseling_result,severity,handling_action,follow_up,status,counseling_date,counseling_summary,counselor_name',
+            "{$existingRecord->case_code},Taruna Eksport,Bayangan Timur,Taruna,Agen,Madya,L,\"{$akademikCat}\",Masalah Fokus Diperbarui,Deskripsi diperbarui,Hasil diperbarui,Berat,Pendampingan lanjutan,Evaluasi pekan depan,\"{$resolvedStatus}\",2026-11-28,Rangkuman diperbarui,\"{$counselorName}\"",
+            ",Sari Puspita,Melati Putih,Taruna,Analis,Muda,P,\"{$akademikCat}\",Adaptasi Jadwal Kuliah,Kesulitan manajemen waktu,Sesi konseling awal,Sedang,Latihan jadwal harian,Cek 2 minggu lagi,\"{$monitoringStatus}\",2026-11-29,Klien kooperatif dan berkomitmen menjalankan jadwal,\"{$counselorName}\"",
+        ]);
+        $caseFile = UploadedFile::fake()->createWithContent('kasus.csv', $caseCsvContent);
+
+        $this->actingAs($superAdmin)
+            ->post(route('bk.import'), ['import_file' => $caseFile])
+            ->assertRedirect(route('bk.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('counseling_records', [
+            'id' => $existingRecord->id,
+            'case_code' => $existingRecord->case_code,
+            'case_title' => 'Masalah Fokus Diperbarui',
+            'status' => $resolvedStatus,
+        ]);
+
+        $importedIdentity = Identity::where('full_name', 'Sari Puspita')->firstOrFail();
+        $this->assertDatabaseHas('counseling_records', [
+            'identity_id' => $importedIdentity->id,
+            'student_name' => 'Sari Puspita',
+            'case_title' => 'Adaptasi Jadwal Kuliah',
+        ]);
     }
 
     private function readDocxDocumentXml(string $docxBinary): string

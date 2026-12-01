@@ -14,6 +14,7 @@ use App\Models\ProdiItem;
 use App\Models\PsychologistItem;
 use App\Models\ReportPrintLog;
 use App\Models\User;
+use App\Services\CsvTransferService;
 use App\Services\OfficialDocumentExporter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -145,16 +146,7 @@ class CounselingRecordController extends Controller
      */
     public function index(Request $request): View
     {
-        $filters = [
-            'search' => $request->string('search')->trim()->toString(),
-            'category' => $request->string('category')->trim()->toString(),
-            'date' => $request->string('date')->trim()->toString(),
-            'month' => $request->string('month')->trim()->toString(),
-            'status' => $request->string('status')->trim()->toString(),
-            'severity' => $request->string('severity')->trim()->toString(),
-            'class' => $request->string('class')->trim()->toString(),
-            'grade' => $request->string('grade')->trim()->toString(),
-        ];
+        $filters = $this->extractIndexFilters($request);
 
         $filteredQuery = CounselingRecord::query()->filter($filters);
 
@@ -1024,5 +1016,388 @@ class CounselingRecordController extends Controller
             'prev_period_label' => $prevDate->locale('id')->translatedFormat('F Y'),
             'filename_slug' => "Bulanan-{$selectedMonth}",
         ];
+    }
+
+    /**
+     * Export counseling records matching active filters as CSV (Super Admin only).
+     */
+    public function exportCasesCsv(Request $request, CsvTransferService $csv): StreamedResponse
+    {
+        $filters = $this->extractIndexFilters($request);
+
+        $records = CounselingRecord::query()
+            ->filter($filters)
+            ->orderByDesc('counseling_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $rows = [];
+        foreach ($records as $record) {
+            $rows[] = [
+                $record->case_code,
+                $record->student_name,
+                $record->student_id_number,
+                $record->homeroom_teacher,
+                $record->student_class,
+                $record->student_grade,
+                $record->gender,
+                $record->parent_contact,
+                $record->case_category->value,
+                $record->case_title,
+                $record->problem_description,
+                $record->counseling_result,
+                $record->severity->value,
+                $record->handling_action,
+                $record->follow_up,
+                $record->status->value,
+                $record->counseling_date->format('Y-m-d'),
+                $record->counseling_summary,
+                $record->counselor_name,
+                $record->assistant_psychologist_name,
+            ];
+        }
+
+        $filename = 'Rekap-Data-Kasus-C-AJI-'.Carbon::now()->format('Y-m-d').'.csv';
+
+        return $csv->streamCsvDownload($filename, $this->caseCsvHeaders(), $rows);
+    }
+
+    /**
+     * Download an import-ready CSV template for Counseling Records (Super Admin only).
+     */
+    public function downloadCaseTemplate(CsvTransferService $csv): StreamedResponse
+    {
+        $sampleCategory = CaseCategoryItem::allResolved()->first()?->name ?? 'Akademik';
+        $sampleStatus = CaseStatusItem::names()[0] ?? CaseStatus::Monitoring->value;
+        $psychologists = PsychologistItem::names();
+        $sampleCounselor = $psychologists[0] ?? 'Bella Kissela, M. Psi., Psikolog.';
+        $sampleAssistant = $psychologists[1] ?? '';
+        $sampleProdi = ProdiItem::names()[0] ?? 'Agen';
+
+        $exampleRow = [
+            '',
+            'Aditya Pratama Putra',
+            'Arjuna Senja',
+            'Taruna',
+            $sampleProdi,
+            'Muda',
+            'L',
+            'Bpk. Hendra Pratama / 081234567890',
+            $sampleCategory,
+            'Contoh Judul Permasalahan Konseling',
+            'Deskripsi singkat latar belakang permasalahan yang dihadapi.',
+            'Hasil asesmen awal dan sesi konseling tatap muka.',
+            CaseSeverity::Medium->value,
+            'Pendampingan konseling terjadwal dan monitoring berkala.',
+            'Evaluasi lanjutan minggu berikutnya.',
+            $sampleStatus,
+            Carbon::now()->format('Y-m-d'),
+            'Konseling berjalan kondusif dan klien bersedia mengikuti rencana tindak lanjut.',
+            $sampleCounselor,
+            $sampleAssistant,
+        ];
+
+        return $csv->streamCsvDownload('Template-Import-Kasus-C-AJI.csv', $this->caseCsvHeaders(), [$exampleRow]);
+    }
+
+    /**
+     * Import counseling records from an uploaded CSV file (Super Admin only).
+     */
+    public function importCasesCsv(Request $request, CsvTransferService $csv): RedirectResponse
+    {
+        $request->validate([
+            'import_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+        ], [
+            'import_file.required' => 'Pilih file CSV data kasus terlebih dahulu.',
+            'import_file.mimes' => 'Format file harus berupa CSV (.csv).',
+            'import_file.max' => 'Ukuran file maksimal 10 MB.',
+        ]);
+
+        $parsed = $csv->readCsvFile($request->file('import_file'), $this->caseHeaderAliases());
+        if ($parsed['error'] !== null) {
+            return redirect()->back()->with('error', $parsed['error']);
+        }
+
+        $lookups = [
+            'categories' => CaseCategoryItem::allResolved()->pluck('name')->all(),
+            'statuses' => CaseStatusItem::names(),
+            'psychologists' => PsychologistItem::names(),
+            'prodi' => ProdiItem::names(),
+            'severities' => array_map(static fn (CaseSeverity $s): string => $s->value, CaseSeverity::cases()),
+            'grades' => ['Mula/Pratama', 'Muda', 'Madya', 'Utama'],
+            'identities' => Identity::query()->get()->keyBy(static fn (Identity $item): string => strtolower(trim($item->full_name))),
+        ];
+
+        $created = 0;
+        $updated = 0;
+        $rowErrors = [];
+
+        foreach ($parsed['rows'] as $row) {
+            $result = $this->buildImportedCasePayload($row['data'], $csv, $lookups, $row['line']);
+            if ($result['error'] !== null) {
+                $rowErrors[] = "Baris {$row['line']}: {$result['error']}";
+                continue;
+            }
+
+            $payload = $result['data'];
+            $caseCode = trim((string) ($payload['case_code'] ?? ''));
+
+            if ($caseCode !== '') {
+                $existing = CounselingRecord::where('case_code', $caseCode)->first();
+                if ($existing) {
+                    $existing->update($payload);
+                    $updated++;
+                    continue;
+                }
+            } else {
+                unset($payload['case_code']);
+            }
+
+            CounselingRecord::create($payload);
+            $created++;
+        }
+
+        $totalSuccess = $created + $updated;
+        if ($totalSuccess === 0) {
+            return redirect()
+                ->route('bk.index')
+                ->with('error', 'Tidak ada data kasus yang berhasil diimpor.')
+                ->with('import_warnings', array_slice($rowErrors, 0, 10));
+        }
+
+        $redirect = redirect()
+            ->route('bk.index')
+            ->with('success', "Impor Rekap Data Kasus selesai: {$created} kasus baru ditambahkan, {$updated} kasus diperbarui.");
+
+        if ($rowErrors !== []) {
+            $redirect->with('import_warnings', array_slice($rowErrors, 0, 10));
+        }
+
+        return $redirect;
+    }
+
+    /**
+     * Extract filter query parameters for the Rekap Data Kasus directory & export.
+     *
+     * @return array{search: string, category: string, date: string, month: string, status: string, severity: string, class: string, grade: string}
+     */
+    private function extractIndexFilters(Request $request): array
+    {
+        return [
+            'search' => $request->string('search')->trim()->toString(),
+            'category' => $request->string('category')->trim()->toString(),
+            'date' => $request->string('date')->trim()->toString(),
+            'month' => $request->string('month')->trim()->toString(),
+            'status' => $request->string('status')->trim()->toString(),
+            'severity' => $request->string('severity')->trim()->toString(),
+            'class' => $request->string('class')->trim()->toString(),
+            'grade' => $request->string('grade')->trim()->toString(),
+        ];
+    }
+
+    /**
+     * Ordered CSV column headers for CounselingRecord export/import.
+     *
+     * @return list<string>
+     */
+    private function caseCsvHeaders(): array
+    {
+        return [
+            'case_code',
+            'student_name',
+            'student_id_number',
+            'homeroom_teacher',
+            'student_class',
+            'student_grade',
+            'gender',
+            'parent_contact',
+            'case_category',
+            'case_title',
+            'problem_description',
+            'counseling_result',
+            'severity',
+            'handling_action',
+            'follow_up',
+            'status',
+            'counseling_date',
+            'counseling_summary',
+            'counselor_name',
+            'assistant_psychologist_name',
+        ];
+    }
+
+    /**
+     * Accepted CSV header aliases (canonical columns & Indonesian labels).
+     *
+     * @return array<string, string>
+     */
+    private function caseHeaderAliases(): array
+    {
+        $aliases = [];
+        foreach ($this->caseCsvHeaders() as $column) {
+            $aliases[$column] = $column;
+        }
+
+        return array_merge($aliases, [
+            'kode kasus' => 'case_code',
+            'nama lengkap' => 'student_name',
+            'nit' => 'student_id_number',
+            'jabatan' => 'homeroom_teacher',
+            'prodi' => 'student_class',
+            'tingkat' => 'student_grade',
+            'l/p' => 'gender',
+            'jenis kelamin' => 'gender',
+            'kontak orang tua' => 'parent_contact',
+            'kategori case' => 'case_category',
+            'judul masalah' => 'case_title',
+            'deskripsi masalah' => 'problem_description',
+            'hasil konseling' => 'counseling_result',
+            'urgensi' => 'severity',
+            'penanganan' => 'handling_action',
+            'tindak lanjut' => 'handling_action',
+            'rencana' => 'follow_up',
+            'status' => 'status',
+            'tanggal konseling' => 'counseling_date',
+            'kesimpulan (rangkuman hasil konseling)' => 'counseling_summary',
+            'rangkuman konseling' => 'counseling_summary',
+            'psikolog' => 'counselor_name',
+            'asisten psikolog' => 'assistant_psychologist_name',
+        ]);
+    }
+
+    /**
+     * Validate and normalize one CSV row for CounselingRecord import.
+     *
+     * @param  array<string, string>  $raw
+     * @param  array<string, mixed>  $lookups
+     * @return array{data: array<string, mixed>, error: ?string}
+     */
+    private function buildImportedCasePayload(array $raw, CsvTransferService $csv, array $lookups, int $line): array
+    {
+        $studentName = trim((string) ($raw['student_name'] ?? ''));
+        if ($studentName === '') {
+            return ['data' => [], 'error' => 'Nama lengkap (student_name) wajib diisi.'];
+        }
+
+        /** @var Identity|null $matchedIdentity */
+        $matchedIdentity = $lookups['identities']->get(strtolower($studentName));
+
+        $counselingDate = $csv->parseFlexibleDate($raw['counseling_date'] ?? null);
+        if ($counselingDate === null) {
+            return ['data' => [], 'error' => 'Tanggal konseling (counseling_date) wajib diisi dengan format YYYY-MM-DD.'];
+        }
+
+        $category = trim((string) ($raw['case_category'] ?? ''));
+        if (! in_array($category, $lookups['categories'], true)) {
+            return ['data' => [], 'error' => "Kategori case '{$category}' tidak terdaftar."];
+        }
+
+        $severity = trim((string) ($raw['severity'] ?? ''));
+        if (! in_array($severity, $lookups['severities'], true)) {
+            return ['data' => [], 'error' => "Urgensi '{$severity}' harus Ringan, Sedang, atau Berat."];
+        }
+
+        $status = trim((string) ($raw['status'] ?? ''));
+        if (! in_array($status, $lookups['statuses'], true)) {
+            return ['data' => [], 'error' => "Status '{$status}' tidak terdaftar di pilihan Status Penanganan."];
+        }
+
+        $counselorName = trim((string) ($raw['counselor_name'] ?? ''));
+        if (! in_array($counselorName, $lookups['psychologists'], true)) {
+            return ['data' => [], 'error' => "Psikolog '{$counselorName}' tidak terdaftar di Pilihan Psikolog."];
+        }
+
+        $assistantName = trim((string) ($raw['assistant_psychologist_name'] ?? ''));
+        if ($assistantName === '-') {
+            $assistantName = '';
+        }
+        if ($assistantName !== '') {
+            if (! in_array($assistantName, $lookups['psychologists'], true)) {
+                return ['data' => [], 'error' => "Asisten Psikolog '{$assistantName}' tidak terdaftar di Pilihan Psikolog."];
+            }
+            if ($assistantName === $counselorName) {
+                return ['data' => [], 'error' => 'Asisten Psikolog tidak boleh sama dengan Psikolog utama.'];
+            }
+        }
+
+        $studentClass = trim((string) ($raw['student_class'] ?? ($matchedIdentity?->prodi ?? '')));
+        if ($studentClass === '-') {
+            $studentClass = '';
+        }
+        if ($studentClass !== '' && ! in_array($studentClass, $lookups['prodi'], true)) {
+            return ['data' => [], 'error' => "Prodi '{$studentClass}' tidak terdaftar di pilihan Prodi."];
+        }
+
+        $studentGrade = trim((string) ($raw['student_grade'] ?? ($matchedIdentity?->tingkat ?? '')));
+        if ($studentGrade === '-') {
+            $studentGrade = '';
+        }
+        if ($studentGrade !== '' && ! in_array($studentGrade, $lookups['grades'], true)) {
+            return ['data' => [], 'error' => "Tingkat '{$studentGrade}' tidak valid."];
+        }
+
+        $genderRaw = strtolower(trim((string) ($raw['gender'] ?? ($matchedIdentity?->gender ?? ''))));
+        $gender = match ($genderRaw) {
+            'l', 'laki-laki', 'laki laki' => 'L',
+            'p', 'perempuan' => 'P',
+            default => null,
+        };
+        if ($gender === null) {
+            return ['data' => [], 'error' => 'Jenis kelamin (gender) harus L atau P.'];
+        }
+
+        $caseTitle = trim((string) ($raw['case_title'] ?? ''));
+        $problemDesc = trim((string) ($raw['problem_description'] ?? ''));
+        $handlingAction = trim((string) ($raw['handling_action'] ?? ''));
+        $summary = trim((string) ($raw['counseling_summary'] ?? ''));
+        if ($caseTitle === '' || $problemDesc === '' || $handlingAction === '' || $summary === '') {
+            return ['data' => [], 'error' => 'Judul masalah, deskripsi masalah, penanganan, dan rangkuman konseling wajib diisi.'];
+        }
+
+        $jabatanRaw = trim((string) ($raw['homeroom_teacher'] ?? ''));
+        $homeroomTeacher = in_array($jabatanRaw, ['Pegawai', 'Taruna'], true)
+            ? $jabatanRaw
+            : ($studentClass === 'Pegawai' || $studentClass === '' ? 'Pegawai' : 'Taruna');
+
+        $idNumber = trim((string) ($raw['student_id_number'] ?? ''));
+        if ($idNumber === '') {
+            $idNumber = $matchedIdentity?->cover_name
+                ?: ($matchedIdentity?->whatsapp_number ?: 'IMP-'.$line);
+        }
+
+        return [
+            'error' => null,
+            'data' => [
+                'case_code' => trim((string) ($raw['case_code'] ?? '')),
+                'identity_id' => $matchedIdentity?->id,
+                'student_name' => $studentName,
+                'student_id_number' => $idNumber,
+                'homeroom_teacher' => $homeroomTeacher,
+                'student_class' => $studentClass !== '' ? $studentClass : null,
+                'student_grade' => $studentGrade !== '' ? $studentGrade : null,
+                'gender' => $gender,
+                'parent_contact' => $this->nullableCsvString($raw['parent_contact'] ?? null),
+                'case_category' => $category,
+                'case_title' => $caseTitle,
+                'problem_description' => $problemDesc,
+                'counseling_result' => $this->nullableCsvString($raw['counseling_result'] ?? null),
+                'severity' => $severity,
+                'incident_date' => $counselingDate,
+                'handling_action' => $handlingAction,
+                'follow_up' => $this->nullableCsvString($raw['follow_up'] ?? null),
+                'status' => $status,
+                'counseling_date' => $counselingDate,
+                'counseling_summary' => $summary,
+                'counselor_name' => $counselorName,
+                'assistant_psychologist_name' => $assistantName !== '' ? $assistantName : null,
+            ],
+        ];
+    }
+
+    private function nullableCsvString(?string $value): ?string
+    {
+        $trimmed = trim((string) $value);
+
+        return ($trimmed === '' || $trimmed === '-') ? null : $trimmed;
     }
 }

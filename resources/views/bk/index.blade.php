@@ -181,6 +181,17 @@
         </form>
     </div>
 
+    @include('bk._export_import_panel', [
+        'title' => 'Export & Import Rekap Data Kasus',
+        'description' => 'Unduh rekap data kasus sesuai filter aktif ke file CSV/Excel atau impor catatan kasus konseling secara massal.',
+        'columnHint' => 'File hasil Export dan Template CSV siap dibuka di Excel dan dapat langsung diimpor kembali.',
+        'exportUrl' => route('bk.export', array_filter($filters)),
+        'exportLabel' => 'Export Kasus (CSV)',
+        'templateUrl' => route('bk.template'),
+        'importUrl' => route('bk.import'),
+        'importLabel' => 'Import CSV',
+    ])
+
     <!-- Records List Table -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/50">

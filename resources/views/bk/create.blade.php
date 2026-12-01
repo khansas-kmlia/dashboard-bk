@@ -37,5 +37,16 @@
         @csrf
         @include('bk._form')
     </form>
+
+    @include('bk._export_import_panel', [
+        'title' => 'Export & Import Data Kasus & Konseling',
+        'description' => 'Unduh rekap data kasus ke CSV/Excel atau unggah file CSV untuk mencatat banyak kasus sekaligus.',
+        'columnHint' => 'Gunakan Template CSV atau file hasil Export agar seluruh kolom dan relasi Identitas tersinkron otomatis.',
+        'exportUrl' => route('bk.export'),
+        'exportLabel' => 'Export Kasus (CSV)',
+        'templateUrl' => route('bk.template'),
+        'importUrl' => route('bk.import'),
+        'importLabel' => 'Import CSV',
+    ])
 </div>
 @endsection
