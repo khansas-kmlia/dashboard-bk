@@ -51,8 +51,11 @@
                     <select name="status"
                             id="status"
                             required
-                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
-                        <option value="Psikolog" selected>Psikolog</option>
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        @php($currentStatus = old('status', $psychologist->status ?: 'Psikolog'))
+                        @foreach (($statusOptions ?? ['Psikolog', 'Asisten Psikolog']) as $statusOption)
+                            <option value="{{ $statusOption }}" @selected($currentStatus === $statusOption)>{{ $statusOption }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -63,8 +66,11 @@
                     <select name="description"
                             id="description"
                             required
-                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
-                        <option value="Psikolog" selected>Psikolog</option>
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        @php($currentSpec = old('description', $psychologist->description ?: 'Psikolog'))
+                        @foreach (($specializationOptions ?? ['Psikolog', 'Asisten Psikolog']) as $specOption)
+                            <option value="{{ $specOption }}" @selected($currentSpec === $specOption)>{{ $specOption }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>

@@ -32,11 +32,11 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password'),
             ],
             [
-                'name' => 'Dra. Hj. Siti Nurhaliza, M.Pd. (Psikologi)',
+                'name' => 'Dra. Hj. Siti Nurhaliza, M.Pd. (Psikolog/Konselor)',
                 'nip' => '198204122008012002',
                 'email' => 'psikologi@bk.sch.id',
                 'role' => UserRole::Psikologi->value,
-                'password' => Hash::make('password'),
+                'password' => Hash::make('konseling'),
             ],
             [
                 'name' => 'Andi Saputra, A.Md. (Staff TU/BK)',

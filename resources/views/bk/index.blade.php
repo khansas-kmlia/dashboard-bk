@@ -312,6 +312,18 @@
                                                class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition-colors">
                                                 Edit
                                             </a>
+                                            <form action="{{ route('bk.destroy', $record) }}"
+                                                  method="POST"
+                                                  class="inline"
+                                                  data-case-label="{{ $record->case_code }} ({{ $record->student_name }})"
+                                                  onsubmit="return confirm('Apakah Anda yakin ingin menghapus data kasus ' + this.dataset.caseLabel + '?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">
+                                                    Hapus
+                                                </button>
+                                            </form>
                                         @endif
                                     </div>
                                 </td>

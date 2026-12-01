@@ -40,12 +40,12 @@
                     Portal Administrasi Jurnal Layanan Konseling (C-AJI)
                 </h1>
                 <p class="mt-2.5 text-sm text-sky-100/90 leading-relaxed">
-                    Masuk menggunakan <strong>NIP</strong> dan kata sandi sesuai peran Anda. Data kasus &amp; hasil konseling dijaga kerahasiaannya dan hanya dapat diakses oleh akun Psikologi.
+                    Masuk menggunakan <strong>NIP</strong> dan kata sandi sesuai peran Anda. Data kasus &amp; hasil konseling dijaga kerahasiaannya dan hanya dapat diakses oleh akun Super Admin dan Psikolog/Konselor.
                 </p>
 
                 <!-- Quick Demo Login Cards -->
                 <div class="mt-6 space-y-2.5">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Pilih Akun Demo (Klik untuk isi NIP otomatis):</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Pilih Akun Demo (Klik untuk isi NIP &amp; kata sandi otomatis):</p>
 
                     <button type="button"
                             onclick="fillCredentials('198001012005011001', 'password')"
@@ -58,10 +58,10 @@
                     </button>
 
                     <button type="button"
-                            onclick="fillCredentials('198204122008012002', 'password')"
+                            onclick="fillCredentials('198204122008012002', 'konseling')"
                             class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-sm text-white group-hover:text-emerald-200">2. Psikologi / Konselor</span>
+                            <span class="font-bold text-sm text-white group-hover:text-emerald-200">2. Psikolog/Konselor</span>
                             <span class="text-[11px] font-mono bg-emerald-500/40 px-2 py-0.5 rounded text-emerald-100">NIP: 198204122008012002</span>
                         </div>
                         <p class="text-xs text-sky-100/80 mt-1">Satu-satunya role dengan akses penuh Kasus, Hasil Konseling, Rekap, Cetak Lembar Rekam Kasus &amp; Laporan.</p>
@@ -89,8 +89,8 @@
                 </div>
             </div>
 
-            <div class="mt-6 pt-4 border-t border-white/15 text-xs text-sky-200 flex items-center justify-between">
-                <span>Kata sandi seluruh akun demo: <strong class="font-mono text-white">password</strong></span>
+            <div class="mt-6 pt-4 border-t border-white/15 text-xs text-sky-200 flex flex-wrap items-center justify-between gap-2">
+                <span>Kata sandi demo: <strong class="font-mono text-white">password</strong> &bull; Psikolog/Konselor: <strong class="font-mono text-white">konseling</strong></span>
                 <span class="font-bold">C-AJI v2.0</span>
             </div>
         </div>
@@ -137,7 +137,7 @@
                                name="password"
                                id="password"
                                required
-                               value="password"
+                               value="{{ old('nip') === '198204122008012002' ? 'konseling' : 'password' }}"
                                placeholder="••••••••"
                                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                     </div>
@@ -181,7 +181,7 @@
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                 </tr>
                                 <tr>
-                                    <td class="p-2 font-bold">Psikologi</td>
+                                    <td class="p-2 font-bold">Psikolog/Konselor</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
                                     <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>

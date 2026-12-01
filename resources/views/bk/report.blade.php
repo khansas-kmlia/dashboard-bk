@@ -497,7 +497,7 @@
     @else
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 text-xs text-slate-600">
             <strong class="text-slate-900 block mb-1">Informasi Privasi Data Kasus &amp; Rekam Medis</strong>
-            <p>Untuk menjaga kerahasiaan rekam medis layanan konseling, rincian data pribadi konseli, hasil konseling, rencana tindak lanjut, serta daftar kasus per individu tidak ditampilkan (baik pada halaman laporan maupun hasil cetak resmi) dan hanya dapat diakses melalui akun <strong>Super Admin</strong> atau <strong>Psikologi / Konselor</strong>.</p>
+            <p>Untuk menjaga kerahasiaan rekam medis layanan konseling, rincian data pribadi konseli, hasil konseling, rencana tindak lanjut, serta daftar kasus per individu tidak ditampilkan (baik pada halaman laporan maupun hasil cetak resmi) dan hanya dapat diakses melalui akun <strong>Super Admin</strong> atau <strong>Psikolog/Konselor</strong>.</p>
         </div>
     @endif
 </div>

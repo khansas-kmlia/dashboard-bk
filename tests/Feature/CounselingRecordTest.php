@@ -49,6 +49,8 @@ class CounselingRecordTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Aditya Pratama Putra')
             ->assertSee(CaseCategory::Kehadiran->value)
+            ->assertSee(route('bk.destroy', $record), false)
+            ->assertSee('Hapus')
             ->assertDontSee('Tgl Kejadian');
 
         $this->actingAs($psikologi)
@@ -64,7 +66,11 @@ class CounselingRecordTest extends TestCase
             ->assertSee('Aditya Pratama Putra')
             ->assertSee('Konseling Rahasia Medis');
 
-        $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk();
+        $this->actingAs($superAdmin)
+            ->get(route('bk.index'))
+            ->assertOk()
+            ->assertSee(route('bk.destroy', $record), false)
+            ->assertSee('Hapus');
         $this->actingAs($superAdmin)->get(route('bk.show', $record))->assertOk();
 
         // Staff & Kepala Unit Bimbingan Konseling MUST NOT see confidential case details
@@ -737,14 +743,14 @@ class CounselingRecordTest extends TestCase
 
         $psychologistItem = PsychologistItem::where('name', 'Dr. Maya Puspita, M.Psi.')->firstOrFail();
 
-        // Index shows Edit link and clean labels without the word "Master"
+        // Index shows Edit link, clean labels without "Master", and both Psikolog & Asisten Psikolog options
         $this->actingAs($superAdmin)
             ->get(route('psychologists.index'))
             ->assertOk()
             ->assertSee('Pilihan Psikolog')
             ->assertDontSee('Master')
             ->assertSee(route('psychologists.edit', $psychologistItem))
-            ->assertDontSee('Asisten Psikolog</option>', false);
+            ->assertSee('<option value="Asisten Psikolog"', false);
 
         $this->actingAs($superAdmin)
             ->get(route('prodi.index'))
@@ -878,18 +884,23 @@ class CounselingRecordTest extends TestCase
             ->assertSee('Revina Mariska, M.Psi., Psikolog.')
             ->assertDontSee('Rina Kartika');
 
-        // SuperAdmin creates a psychologist — automatically gets status=Psikolog & description=Psikolog and available in BOTH dropdowns
+        // SuperAdmin creates an Asisten Psikolog option and verifies it is saved & shown accurately
         $this->actingAs($superAdmin)
             ->post(route('psychologists.store'), [
                 'name' => 'Sinta Dewi, S.Psi.',
-                'status' => 'Psikolog',
-                'description' => 'Psikolog',
+                'status' => 'Asisten Psikolog',
+                'description' => 'Asisten Psikolog',
             ])
             ->assertRedirect(route('psychologists.index'));
 
         $assistant = PsychologistItem::where('name', 'Sinta Dewi, S.Psi.')->firstOrFail();
-        $this->assertSame('Psikolog', $assistant->status);
-        $this->assertSame('Psikolog', $assistant->description);
+        $this->assertSame('Asisten Psikolog', $assistant->status);
+        $this->assertSame('Asisten Psikolog', $assistant->description);
+        $this->actingAs($superAdmin)
+            ->get(route('psychologists.index'))
+            ->assertOk()
+            ->assertSee('Sinta Dewi, S.Psi.')
+            ->assertSee('Asisten Psikolog');
         $this->assertSame(PsychologistItem::names(), PsychologistItem::assistantNames());
         $this->assertContains('Sinta Dewi, S.Psi.', PsychologistItem::psychologistNames());
         $this->assertContains('Sinta Dewi, S.Psi.', PsychologistItem::assistantNames());
@@ -1337,11 +1348,16 @@ class CounselingRecordTest extends TestCase
             'password' => 'rahasia123',
         ]);
 
-        // Login page uses NIP instead of Email and labels Atasan as Kepala Unit Bimbingan Konseling
+        // Login page uses NIP instead of Email and labels Atasan & Psikolog/Konselor cleanly
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('name="nip"', false)
             ->assertSee('Kepala Unit Bimbingan Konseling')
+            ->assertSee('Psikolog/Konselor')
+            ->assertSee("fillCredentials('198001012005011001', 'password')", false)
+            ->assertSee("fillCredentials('198204122008012002', 'konseling')", false)
+            ->assertSee("fillCredentials('198706152010011003', 'password')", false)
+            ->assertSee("fillCredentials('197503202000011004', 'password')", false)
             ->assertDontSee('type="email"', false);
 
         // Wrong NIP fails validation/auth on nip key
@@ -1358,6 +1374,7 @@ class CounselingRecordTest extends TestCase
 
         $this->assertAuthenticatedAs($psikologi);
         $this->assertSame('Kepala Unit Bimbingan Konseling', UserRole::Atasan->label());
+        $this->assertSame('Psikolog/Konselor', UserRole::Psikologi->label());
 
         // SuperAdmin can create user with NIP (without requiring email)
         $superAdmin = User::factory()->create([

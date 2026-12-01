@@ -25,7 +25,7 @@
                     @if ($isPsychologist)
                         Pantau perkembangan kasus, kelola hasil &amp; tindak lanjut konseling, cetak lembar rekam kasus resmi, dan kelola laporan dari satu panel terpadu.
                     @else
-                        Panel informasi umum administrasi unit C-AJI. Untuk menjaga kerahasiaan rekam medis dan hasil konseling, akses detail kasus hanya diperuntukkan bagi akun Psikologi.
+                        Panel informasi umum administrasi unit C-AJI. Untuk menjaga kerahasiaan rekam medis dan hasil konseling, akses detail kasus hanya diperuntukkan bagi akun Super Admin dan Psikolog/Konselor.
                     @endif
                 </p>
             </div>
@@ -347,7 +347,7 @@
                 <h3 class="text-base font-bold text-slate-900 mb-1">Kebijakan Privasi &amp; Akses Rekam Medis</h3>
                 <p class="text-xs text-slate-500 mb-4">Pembatasan kerahasiaan data layanan konseling di sistem C-AJI</p>
                 <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-4 text-xs text-slate-700 space-y-2 leading-relaxed">
-                    <p>Sesuai kebijakan kerahasiaan data psikologi &amp; rekam medis, akses melihat kembali ikhtisar maupun rincian kasus, hasil konseling, tindak lanjut, dan pencetakan lembar rekam kasus hanya diperuntukkan bagi akun <strong>Super Admin</strong> dan <strong>Psikologi / Konselor</strong>.</p>
+                    <p>Sesuai kebijakan kerahasiaan data psikologi &amp; rekam medis, akses melihat kembali ikhtisar maupun rincian kasus, hasil konseling, tindak lanjut, dan pencetakan lembar rekam kasus hanya diperuntukkan bagi akun <strong>Super Admin</strong> dan <strong>Psikolog/Konselor</strong>.</p>
                     <p>Akun <strong>Staff Administrasi</strong> dapat menginput pencatatan konseling baru dan melihat statistik laporan agregat umum, namun tidak dapat melihat kembali catatan yang sudah diinput.</p>
                 </div>
             </div>

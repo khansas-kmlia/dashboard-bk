@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page_title', 'Manajemen Akun & Hak Akses Pengguna')
-@section('page_subtitle', 'Khusus Super Admin: Kelola akun login (berbasis NIP) dan hak akses Super Admin, Psikologi, Staff, dan Kepala Unit Bimbingan Konseling')
+@section('page_subtitle', 'Khusus Super Admin: Kelola akun login (berbasis NIP) dan hak akses Super Admin, Psikolog/Konselor, Staff, dan Kepala Unit Bimbingan Konseling')
 
 @section('content')
 <div class="space-y-6">

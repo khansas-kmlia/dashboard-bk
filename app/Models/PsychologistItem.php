@@ -10,7 +10,37 @@ class PsychologistItem extends Model
 {
     public const STATUS_PSIKOLOG = 'Psikolog';
 
+    public const STATUS_ASISTEN_PSIKOLOG = 'Asisten Psikolog';
+
     public const SPECIALIZATION_PSIKOLOG = 'Psikolog';
+
+    public const SPECIALIZATION_ASISTEN_PSIKOLOG = 'Asisten Psikolog';
+
+    /**
+     * Allowed status options for psychologist items.
+     *
+     * @return list<string>
+     */
+    public static function statusOptions(): array
+    {
+        return [
+            self::STATUS_PSIKOLOG,
+            self::STATUS_ASISTEN_PSIKOLOG,
+        ];
+    }
+
+    /**
+     * Allowed specialization/title options for psychologist items.
+     *
+     * @return list<string>
+     */
+    public static function specializationOptions(): array
+    {
+        return [
+            self::SPECIALIZATION_PSIKOLOG,
+            self::SPECIALIZATION_ASISTEN_PSIKOLOG,
+        ];
+    }
 
     protected $table = 'psychologists';
 

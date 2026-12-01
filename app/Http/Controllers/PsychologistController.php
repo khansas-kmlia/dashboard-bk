@@ -40,11 +40,13 @@ class PsychologistController extends Controller
         return view('psychologists.index', [
             'psychologists' => $psychologists,
             'caseCounts' => $caseCounts,
+            'statusOptions' => PsychologistItem::statusOptions(),
+            'specializationOptions' => PsychologistItem::specializationOptions(),
         ]);
     }
 
     /**
-     * Store a newly created psychologist option (status & specialization fixed to Psikolog).
+     * Store a newly created psychologist option.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -52,8 +54,8 @@ class PsychologistController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150', 'unique:psychologists,name'],
-            'status' => ['nullable', 'string', Rule::in([PsychologistItem::STATUS_PSIKOLOG])],
-            'description' => ['nullable', 'string', Rule::in([PsychologistItem::SPECIALIZATION_PSIKOLOG])],
+            'status' => ['nullable', 'string', Rule::in(PsychologistItem::statusOptions())],
+            'description' => ['nullable', 'string', Rule::in(PsychologistItem::specializationOptions())],
         ], [
             'name.required' => 'Nama psikolog wajib diisi.',
             'name.unique' => 'Nama psikolog tersebut sudah terdaftar.',
@@ -61,8 +63,8 @@ class PsychologistController extends Controller
 
         $psychologist = PsychologistItem::create([
             'name' => $validated['name'],
-            'status' => PsychologistItem::STATUS_PSIKOLOG,
-            'description' => PsychologistItem::SPECIALIZATION_PSIKOLOG,
+            'status' => $validated['status'] ?? PsychologistItem::STATUS_PSIKOLOG,
+            'description' => $validated['description'] ?? PsychologistItem::SPECIALIZATION_PSIKOLOG,
         ]);
 
         return redirect()
@@ -77,6 +79,8 @@ class PsychologistController extends Controller
     {
         return view('psychologists.edit', [
             'psychologist' => $psychologistItem,
+            'statusOptions' => PsychologistItem::statusOptions(),
+            'specializationOptions' => PsychologistItem::specializationOptions(),
         ]);
     }
 
@@ -87,8 +91,8 @@ class PsychologistController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150', Rule::unique('psychologists', 'name')->ignore($psychologistItem->id)],
-            'status' => ['nullable', 'string', Rule::in([PsychologistItem::STATUS_PSIKOLOG])],
-            'description' => ['nullable', 'string', Rule::in([PsychologistItem::SPECIALIZATION_PSIKOLOG])],
+            'status' => ['nullable', 'string', Rule::in(PsychologistItem::statusOptions())],
+            'description' => ['nullable', 'string', Rule::in(PsychologistItem::specializationOptions())],
         ], [
             'name.required' => 'Nama psikolog wajib diisi.',
             'name.unique' => 'Nama psikolog tersebut sudah digunakan.',
@@ -97,8 +101,8 @@ class PsychologistController extends Controller
         $oldName = $psychologistItem->name;
         $psychologistItem->update([
             'name' => $validated['name'],
-            'status' => PsychologistItem::STATUS_PSIKOLOG,
-            'description' => PsychologistItem::SPECIALIZATION_PSIKOLOG,
+            'status' => $validated['status'] ?? $psychologistItem->status ?? PsychologistItem::STATUS_PSIKOLOG,
+            'description' => $validated['description'] ?? $psychologistItem->description ?? PsychologistItem::SPECIALIZATION_PSIKOLOG,
         ]);
 
         if ($oldName !== $validated['name']) {
