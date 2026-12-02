@@ -100,7 +100,7 @@ class IdentityController extends Controller
     }
 
     /**
-     * Export registered identities as CSV (Super Admin only).
+     * Export registered identities as CSV (Super Admin, Psikologi & Staff).
      */
     public function exportCsv(Request $request, CsvTransferService $csv): StreamedResponse
     {

@@ -1800,22 +1800,26 @@ class CounselingRecordTest extends TestCase
         $staff = User::factory()->create(['role' => UserRole::Staff->value]);
         $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
 
-        // Only Super Admin sees Export & Import panels on Identitas, Rekap Data Kasus, and Pencatatan Konseling
+        // Identitas Export/Import allows Super Admin, Psikologi, and Staff; Rekap/Lembar Kasus Export/Import allows Super Admin & Psikologi
         $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
         $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
         $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk()->assertSee('Export Kasus (CSV)');
 
-        $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk()->assertDontSee('Export Identitas (CSV)');
-        $this->actingAs($psikologi)->get(route('bk.index'))->assertOk()->assertDontSee('Export Kasus (CSV)');
-        $this->actingAs($staff)->get(route('bk.identitas'))->assertOk()->assertDontSee('Export Identitas (CSV)');
+        $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
+        $this->actingAs($psikologi)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
+        $this->actingAs($psikologi)->get(route('bk.create'))->assertOk()->assertSee('Export Kasus (CSV)');
 
-        foreach ([$psikologi, $staff, $atasan] as $nonSuperAdmin) {
-            $this->actingAs($nonSuperAdmin)->get(route('bk.identitas.export'))->assertForbidden();
-            $this->actingAs($nonSuperAdmin)->get(route('bk.identitas.template'))->assertForbidden();
-            $this->actingAs($nonSuperAdmin)->post(route('bk.identitas.import'))->assertForbidden();
-            $this->actingAs($nonSuperAdmin)->get(route('bk.export'))->assertForbidden();
-            $this->actingAs($nonSuperAdmin)->get(route('bk.template'))->assertForbidden();
-            $this->actingAs($nonSuperAdmin)->post(route('bk.import'))->assertForbidden();
+        $this->actingAs($staff)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
+        $this->actingAs($staff)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)');
+
+        $this->actingAs($atasan)->get(route('bk.identitas.export'))->assertForbidden();
+        $this->actingAs($atasan)->get(route('bk.identitas.template'))->assertForbidden();
+        $this->actingAs($atasan)->post(route('bk.identitas.import'))->assertForbidden();
+
+        foreach ([$staff, $atasan] as $restrictedCaseUser) {
+            $this->actingAs($restrictedCaseUser)->get(route('bk.export'))->assertForbidden();
+            $this->actingAs($restrictedCaseUser)->get(route('bk.template'))->assertForbidden();
+            $this->actingAs($restrictedCaseUser)->post(route('bk.import'))->assertForbidden();
         }
 
         // Seed existing Identity & Record and verify CSV Export + Template
@@ -1838,17 +1842,17 @@ class CounselingRecordTest extends TestCase
             'counselor_name' => $counselorName,
         ]);
 
-        $identitasExport = $this->actingAs($superAdmin)->get(route('bk.identitas.export'));
+        $identitasExport = $this->actingAs($staff)->get(route('bk.identitas.export'));
         $identitasExport->assertOk();
         $identitasCsv = $identitasExport->streamedContent();
         $this->assertStringContainsString('full_name,cover_name', $identitasCsv);
         $this->assertStringContainsString('Taruna Eksport', $identitasCsv);
 
-        $identitasTemplate = $this->actingAs($superAdmin)->get(route('bk.identitas.template'));
+        $identitasTemplate = $this->actingAs($staff)->get(route('bk.identitas.template'));
         $identitasTemplate->assertOk();
         $this->assertStringContainsString('full_name', $identitasTemplate->streamedContent());
 
-        // Import Identity CSV (with semicolon delimiter to mirror Excel ID locale, creating 1 & updating 1)
+        // Staff Admin can also import Identity CSV (with semicolon delimiter to mirror Excel ID locale, creating 1 & updating 1)
         $identityCsvContent = implode("\n", [
             'full_name;cover_name;birth_place;birth_date;gender;prodi;tingkat;email',
             'Taruna Eksport;Bayangan Timur;Bandung;2004-06-15;Laki-laki;Agen;Madya;taruna.update@caji.ac.id',
@@ -1856,7 +1860,7 @@ class CounselingRecordTest extends TestCase
         ]);
         $identityFile = UploadedFile::fake()->createWithContent('identitas.csv', $identityCsvContent);
 
-        $this->actingAs($superAdmin)
+        $this->actingAs($staff)
             ->post(route('bk.identitas.import'), ['import_file' => $identityFile])
             ->assertRedirect(route('bk.identitas'))
             ->assertSessionHas('success');
@@ -1872,18 +1876,18 @@ class CounselingRecordTest extends TestCase
             'prodi' => 'Analis',
         ]);
 
-        // Export Case CSV & Template
-        $caseExport = $this->actingAs($superAdmin)->get(route('bk.export'));
+        // Export Case CSV & Template (Psikolog/Konselor & Super Admin)
+        $caseExport = $this->actingAs($psikologi)->get(route('bk.export'));
         $caseExport->assertOk();
         $caseCsv = $caseExport->streamedContent();
         $this->assertStringContainsString('case_code,student_name', $caseCsv);
         $this->assertStringContainsString($existingRecord->case_code, $caseCsv);
 
-        $caseTemplate = $this->actingAs($superAdmin)->get(route('bk.template'));
+        $caseTemplate = $this->actingAs($psikologi)->get(route('bk.template'));
         $caseTemplate->assertOk();
         $this->assertStringContainsString('counseling_summary', $caseTemplate->streamedContent());
 
-        // Import Case CSV (updating existing by case_code + creating 1 linked to Sari Puspita)
+        // Import Case CSV by Psikolog/Konselor (updating existing by case_code + creating 1 linked to Sari Puspita)
         $akademikCat = CaseCategory::Akademik->value;
         $resolvedStatus = CaseStatus::Resolved->value;
         $monitoringStatus = CaseStatus::Monitoring->value;
@@ -1894,7 +1898,7 @@ class CounselingRecordTest extends TestCase
         ]);
         $caseFile = UploadedFile::fake()->createWithContent('kasus.csv', $caseCsvContent);
 
-        $this->actingAs($superAdmin)
+        $this->actingAs($psikologi)
             ->post(route('bk.import'), ['import_file' => $caseFile])
             ->assertRedirect(route('bk.index'))
             ->assertSessionHas('success');

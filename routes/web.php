@@ -21,20 +21,12 @@ Route::middleware('auth')->group(function (): void {
     // Dashboard Utama (Semua Role)
     Route::get('/', [CounselingRecordController::class, 'dashboard'])->name('bk.dashboard');
 
-    // Export & Import Identitas dan Rekap Data Kasus (Hanya Super Admin; didaftarkan sebelum route parameter)
-    Route::middleware('role:super_admin')->group(function (): void {
+    // Pencatatan & Kelola Identitas + Export/Import Identitas + Input Pencatatan Konseling Baru (Super Admin, Psikologi, Staff)
+    Route::middleware('role:super_admin,psikologi,staff')->group(function (): void {
+        Route::get('/identitas', [IdentityController::class, 'index'])->name('bk.identitas');
         Route::get('/identitas/export', [IdentityController::class, 'exportCsv'])->name('bk.identitas.export');
         Route::get('/identitas/template', [IdentityController::class, 'downloadTemplate'])->name('bk.identitas.template');
         Route::post('/identitas/import', [IdentityController::class, 'importCsv'])->name('bk.identitas.import');
-
-        Route::get('/kasus/export', [CounselingRecordController::class, 'exportCasesCsv'])->name('bk.export');
-        Route::get('/kasus/template', [CounselingRecordController::class, 'downloadCaseTemplate'])->name('bk.template');
-        Route::post('/kasus/import', [CounselingRecordController::class, 'importCasesCsv'])->name('bk.import');
-    });
-
-    // Pencatatan & Kelola Identitas + Input Pencatatan Konseling Baru (Super Admin, Psikologi, Staff)
-    Route::middleware('role:super_admin,psikologi,staff')->group(function (): void {
-        Route::get('/identitas', [IdentityController::class, 'index'])->name('bk.identitas');
         Route::post('/identitas', [IdentityController::class, 'store'])->name('bk.identitas.store');
         Route::get('/identitas/{identity}', [IdentityController::class, 'show'])->name('bk.identitas.show');
         Route::get('/identitas/{identity}/edit', [IdentityController::class, 'edit'])->name('bk.identitas.edit');
@@ -45,8 +37,12 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/kasus', [CounselingRecordController::class, 'store'])->name('bk.store');
     });
 
-    // Rekap, Detail, Edit, Hapus, Cetak, Download Kasus & Kategori Case + CSV Detail (Super Admin & Psikologi)
+    // Rekap, Detail, Edit, Hapus, Cetak, Download, Export/Import Kasus & Kategori Case + CSV Detail (Super Admin & Psikologi)
     Route::middleware('role:super_admin,psikologi')->group(function (): void {
+        Route::get('/kasus/export', [CounselingRecordController::class, 'exportCasesCsv'])->name('bk.export');
+        Route::get('/kasus/template', [CounselingRecordController::class, 'downloadCaseTemplate'])->name('bk.template');
+        Route::post('/kasus/import', [CounselingRecordController::class, 'importCasesCsv'])->name('bk.import');
+
         Route::get('/kasus/{counselingRecord}/edit', [CounselingRecordController::class, 'edit'])->name('bk.edit');
         Route::put('/kasus/{counselingRecord}', [CounselingRecordController::class, 'update'])->name('bk.update');
         Route::delete('/kasus/{counselingRecord}', [CounselingRecordController::class, 'destroy'])->name('bk.destroy');

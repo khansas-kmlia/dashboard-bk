@@ -1,10 +1,10 @@
-@if (auth()->user()?->canManageUsers())
+@if ($allowAccess ?? auth()->user()?->canManageUsers())
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 no-print">
         <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
             <div class="space-y-1">
                 <div class="inline-flex items-center gap-2">
                     <span class="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-sky-700 ring-1 ring-inset ring-sky-600/20">
-                        Khusus Super Admin
+                        {{ $badgeLabel ?? 'Khusus Super Admin' }}
                     </span>
                     <h2 class="text-base font-bold text-slate-900">{{ $title }}</h2>
                 </div>

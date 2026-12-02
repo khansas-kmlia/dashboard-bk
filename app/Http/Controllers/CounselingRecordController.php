@@ -1019,7 +1019,7 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Export counseling records matching active filters as CSV (Super Admin only).
+     * Export counseling records matching active filters as CSV (Super Admin & Psikologi).
      */
     public function exportCasesCsv(Request $request, CsvTransferService $csv): StreamedResponse
     {

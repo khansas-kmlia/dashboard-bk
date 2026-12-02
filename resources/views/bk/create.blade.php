@@ -39,6 +39,8 @@
     </form>
 
     @include('bk._export_import_panel', [
+        'allowAccess' => auth()->user()?->canManageCounselingCases(),
+        'badgeLabel' => 'Super Admin & Psikolog/Konselor',
         'title' => 'Export & Import Data Kasus & Konseling',
         'description' => 'Unduh rekap data kasus ke CSV/Excel atau unggah file CSV untuk mencatat banyak kasus sekaligus.',
         'columnHint' => 'Gunakan Template CSV atau file hasil Export agar seluruh kolom dan relasi Identitas tersinkron otomatis.',

@@ -23,6 +23,8 @@
     </form>
 
     @include('bk._export_import_panel', [
+        'allowAccess' => auth()->user()?->canAccessIdentitas(),
+        'badgeLabel' => 'Super Admin, Psikolog & Staff',
         'title' => 'Export & Import Data Identitas',
         'description' => 'Unduh seluruh data identitas ke file CSV/Excel atau impor data identitas secara massal menggunakan file CSV.',
         'columnHint' => 'Kolom wajib impor: full_name, gender (Laki-laki/Perempuan). File hasil Export dapat diedit dan diimpor kembali.',
