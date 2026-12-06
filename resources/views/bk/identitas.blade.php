@@ -25,15 +25,15 @@
     @include('bk._export_import_panel', [
         'allowAccess' => auth()->user()?->canAccessIdentitas(),
         'badgeLabel' => 'Super Admin, Psikolog & Staff',
-        'title' => 'Export & Import Data Identitas',
-        'description' => 'Unduh seluruh data identitas ke file CSV/Excel atau impor data identitas secara massal menggunakan file CSV.',
-        'columnHint' => 'Kolom wajib impor: full_name, gender (Laki-laki/Perempuan). File hasil Export dapat diedit dan diimpor kembali.',
+        'title' => 'Export Excel & Import Data Identitas',
+        'description' => 'Unduh seluruh data identitas dalam format Microsoft Excel (.xlsx) atau impor data identitas secara massal menggunakan file CSV.',
+        'columnHint' => 'Export menghasilkan file Excel (.xlsx) terformat rapi. Untuk impor massal, gunakan Template CSV (kolom wajib: full_name, gender).',
         'exportUrl' => route('bk.identitas.export', array_filter([
             'search' => $search,
             'prodi' => $prodiFilter,
             'tingkat' => $tingkatFilter,
         ])),
-        'exportLabel' => 'Export Identitas (CSV)',
+        'exportLabel' => 'Export Identitas (Excel)',
         'templateUrl' => route('bk.identitas.template'),
         'importUrl' => route('bk.identitas.import'),
         'importLabel' => 'Import CSV',
@@ -141,7 +141,8 @@
                                             Edit
                                         </a>
                                         <form action="{{ route('bk.identitas.destroy', $record) }}" method="POST" class="inline"
-                                              onsubmit="return confirm('Hapus data identitas {{ $record->full_name }}?');">
+                                              data-confirm-name="{{ $record->full_name }}"
+                                              onsubmit="return confirm('Hapus data identitas ' + this.dataset.confirmName + '?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

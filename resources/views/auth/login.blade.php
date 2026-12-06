@@ -16,204 +16,130 @@
         <script src="https://cdn.tailwindcss.com"></script>
     @endif
 </head>
-<body class="min-h-full font-sans text-slate-800 antialiased flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-gradient-to-br from-slate-950 via-sky-950 to-slate-900 selection:bg-sky-500 selection:text-white">
-    <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
-        <!-- Left Column: Brand & Role Access Matrix -->
-        <div class="lg:col-span-6 bg-gradient-to-br from-sky-900 via-sky-800 to-blue-900 p-8 sm:p-10 text-white flex flex-col justify-between">
-            <div>
-                <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-white shadow-inner">
-                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-extrabold text-2xl tracking-tight text-white">C-AJI</span>
-                            <span class="rounded bg-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200 uppercase tracking-wider">JOURNALING</span>
-                        </div>
-                        <p class="text-xs text-sky-200">Counseling Administration Journaling of Intelligence</p>
-                    </div>
-                </div>
+<body class="relative min-h-full font-sans text-slate-800 antialiased flex items-center justify-center p-4 sm:p-6 selection:bg-sky-500 selection:text-white">
+    <!-- Full-Viewport Translucent Building Background -->
+    <div class="fixed inset-0 z-0 overflow-hidden bg-slate-950">
+        <img src="{{ asset('images/login-building-bg.jpg') }}"
+             alt=""
+             aria-hidden="true"
+             class="h-full w-full object-cover object-center opacity-55 scale-[1.01]">
+        <div class="absolute inset-0 bg-gradient-to-br from-slate-950/40 via-sky-950/20 to-slate-950/50"></div>
+    </div>
 
-                <h1 class="mt-8 text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-                    Portal Administrasi Jurnal Layanan Konseling (C-AJI)
-                </h1>
-                <p class="mt-2.5 text-sm text-sky-100/90 leading-relaxed">
-                    Masuk menggunakan <strong>NIP</strong> dan kata sandi sesuai peran Anda. Data kasus &amp; hasil konseling dijaga kerahasiaannya dan hanya dapat diakses oleh akun Super Admin dan Psikolog/Konselor.
-                </p>
+    <main class="relative z-10 w-full max-w-3xl flex flex-col items-center">
+        <!-- Logo & Application Name blended directly over the building background -->
+        <div class="text-center mb-8 px-2">
+            <img src="{{ asset('images/logo-stin.png') }}"
+                 alt="Logo Sekolah Tinggi Intelijen Negara (STIN)"
+                 class="w-28 h-28 sm:w-32 sm:h-32 object-contain mx-auto drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)]">
 
-                <!-- Quick Demo Login Cards -->
-                <div class="mt-6 space-y-2.5">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Pilih Akun Demo (Klik untuk isi NIP &amp; kata sandi otomatis):</p>
-
-                    <button type="button"
-                            onclick="fillCredentials('198001012005011001', 'password')"
-                            class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-sm text-white group-hover:text-sky-200">1. Super Admin</span>
-                            <span class="text-[11px] font-mono bg-sky-500/40 px-2 py-0.5 rounded text-sky-100">NIP: 198001012005011001</span>
-                        </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Akses penuh ke seluruh fitur, rekam kasus, cetak resmi &amp; manajemen data.</p>
-                    </button>
-
-                    <button type="button"
-                            onclick="fillCredentials('198204122008012002', 'konseling')"
-                            class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-sm text-white group-hover:text-emerald-200">2. Psikolog/Konselor</span>
-                            <span class="text-[11px] font-mono bg-emerald-500/40 px-2 py-0.5 rounded text-emerald-100">NIP: 198204122008012002</span>
-                        </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Satu-satunya role dengan akses penuh Kasus, Hasil Konseling, Rekap, Cetak Lembar Rekam Kasus &amp; Laporan.</p>
-                    </button>
-
-                    <button type="button"
-                            onclick="fillCredentials('198706152010011003', 'password')"
-                            class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-sm text-white group-hover:text-amber-200">3. Staff Administrasi</span>
-                            <span class="text-[11px] font-mono bg-amber-500/40 px-2 py-0.5 rounded text-amber-100">NIP: 198706152010011003</span>
-                        </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Input Identitas, Pencatatan Konseling &amp; Laporan Agregat (tanpa akses melihat kembali catatan kasus/rekam medis).</p>
-                    </button>
-
-                    <button type="button"
-                            onclick="fillCredentials('197503202000011004', 'password')"
-                            class="w-full text-left rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 p-3.5 transition-all cursor-pointer group">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-sm text-white group-hover:text-purple-200">4. Kepala Unit Bimbingan Konseling</span>
-                            <span class="text-[11px] font-mono bg-purple-500/40 px-2 py-0.5 rounded text-purple-100">NIP: 197503202000011004</span>
-                        </div>
-                        <p class="text-xs text-sky-100/80 mt-1">Melihat ringkasan &amp; statistik umum agregat tanpa data detail kasus / rekam medis.</p>
-                    </button>
-                </div>
-            </div>
-
-            <div class="mt-6 pt-4 border-t border-white/15 text-xs text-sky-200 flex flex-wrap items-center justify-between gap-2">
-                <span>Kata sandi demo: <strong class="font-mono text-white">password</strong> &bull; Psikolog/Konselor: <strong class="font-mono text-white">konseling</strong></span>
-                <span class="font-bold">C-AJI v2.0</span>
-            </div>
+            <h1 class="mt-5 text-4xl sm:text-5xl font-extrabold tracking-tight text-white whitespace-nowrap drop-shadow-[0_3px_14px_rgba(0,0,0,0.55)]">
+                C-AJI
+            </h1>
+            <p class="mt-2.5 text-base sm:text-xl font-bold tracking-wide text-white sm:whitespace-nowrap drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]">
+                Counseling Administration Journaling of Intelligence
+            </p>
         </div>
 
-        <!-- Right Column: Login Form -->
-        <div class="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center bg-white">
-            <div class="max-w-md mx-auto w-full">
-                <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Masuk ke C-AJI</h2>
-                <p class="text-xs text-sky-600 font-semibold uppercase tracking-wider mt-0.5">Counseling Administration Journaling of Intelligence</p>
-                <p class="text-xs text-slate-500 mt-1">Masukkan NIP dan kata sandi akun Anda untuk melanjutkan</p>
+        <!-- Minimal Login Card: NIP, Password, LOGIN -->
+        <div class="w-full max-w-[410px] bg-white/95 backdrop-blur-md rounded-2xl shadow-[0_25px_65px_-15px_rgba(2,6,23,0.75)] ring-1 ring-white/25 overflow-hidden">
+            <div class="h-1 w-full bg-gradient-to-r from-sky-800 via-sky-500 to-blue-700"></div>
 
+            <div class="px-7 py-7 sm:px-8 sm:py-8">
                 @if (session('success'))
-                    <div class="mt-5 rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs font-medium text-emerald-800">
+                    <div class="mb-5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-3 text-xs font-medium text-emerald-800">
                         {{ session('success') }}
                     </div>
                 @endif
 
                 @if ($errors->any())
-                    <div class="mt-5 rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs font-medium text-rose-800">
+                    <div class="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-3 text-xs font-medium text-rose-800 space-y-1">
                         @foreach ($errors->all() as $error)
                             <p>{{ $error }}</p>
                         @endforeach
                     </div>
                 @endif
 
-                <form action="{{ route('login.submit') }}" method="POST" class="mt-6 space-y-5">
+                <form action="{{ route('login.submit') }}" method="POST" class="space-y-4">
                     @csrf
 
                     <div>
-                        <label for="nip" class="block text-xs font-bold text-slate-700 mb-1.5">NIP</label>
-                        <input type="text"
-                               name="nip"
-                               id="nip"
-                               required
-                               autofocus
-                               value="{{ old('nip', '198001012005011001') }}"
-                               placeholder="Masukkan NIP Anda"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-mono text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        <label for="nip" class="block text-xs font-semibold text-slate-700 mb-1.5">NIP</label>
+                        <div class="relative">
+                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                                </svg>
+                            </span>
+                            <input type="text"
+                                   name="nip"
+                                   id="nip"
+                                   required
+                                   autofocus
+                                   autocomplete="username"
+                                   value="{{ old('nip') }}"
+                                   placeholder="Masukkan NIP"
+                                   class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 py-2.5 text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:bg-white focus:border-sky-600 focus:outline-none focus:ring-4 focus:ring-sky-600/10 transition">
+                        </div>
                     </div>
 
                     <div>
-                        <label for="password" class="block text-xs font-bold text-slate-700 mb-1.5">Kata Sandi</label>
-                        <input type="password"
-                               name="password"
-                               id="password"
-                               required
-                               value="{{ old('nip') === '198204122008012002' ? 'konseling' : 'password' }}"
-                               placeholder="••••••••"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                        <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                        <div class="relative">
+                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                                </svg>
+                            </span>
+                            <input type="password"
+                                   name="password"
+                                   id="password"
+                                   required
+                                   autocomplete="current-password"
+                                   placeholder="Masukkan password"
+                                   class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-11 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-sky-600 focus:outline-none focus:ring-4 focus:ring-sky-600/10 transition">
+                            <button type="button"
+                                    id="toggle-password"
+                                    aria-label="Tampilkan atau sembunyikan password"
+                                    class="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">
+                                <svg id="icon-eye" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                </svg>
+                                <svg id="icon-eye-off" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="flex items-center justify-between text-xs">
-                        <label class="inline-flex items-center gap-2 text-slate-600 cursor-pointer">
-                            <input type="checkbox" name="remember" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
-                            <span>Ingat sesi login saya</span>
-                        </label>
+                    <div class="pt-2">
+                        <button type="submit"
+                                class="w-full inline-flex items-center justify-center rounded-xl bg-sky-700 px-5 py-2.5 text-sm font-bold tracking-wider uppercase text-white shadow-lg shadow-sky-900/25 hover:bg-sky-600 active:bg-sky-800 transition-colors cursor-pointer">
+                            LOGIN
+                        </button>
                     </div>
-
-                    <button type="submit"
-                            class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-600/20 hover:bg-sky-500 transition-colors cursor-pointer">
-                        <span>Masuk ke Portal C-AJI</span>
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                        </svg>
-                    </button>
                 </form>
-
-                <!-- Matrix Hak Akses Ringkas -->
-                <div class="mt-8 pt-6 border-t border-slate-100">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Tabel Matriks Hak Akses Role</h3>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full text-[11px] text-left border border-slate-200 rounded-xl overflow-hidden">
-                            <thead class="bg-slate-50 text-slate-600 font-bold">
-                                <tr>
-                                    <th class="p-2">Role</th>
-                                    <th class="p-2 text-center">Identitas</th>
-                                    <th class="p-2 text-center">Kasus &amp; Cetak</th>
-                                    <th class="p-2 text-center">Statistik Umum</th>
-                                    <th class="p-2 text-center">Akun &amp; Pengaturan</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 text-slate-700">
-                                <tr>
-                                    <td class="p-2 font-bold">Super Admin</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2 font-bold">Psikolog/Konselor</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2 font-bold">Staff</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2 font-bold">Kepala Unit BK</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                    <td class="p-2 text-center text-emerald-600 font-bold">&check;</td>
-                                    <td class="p-2 text-center text-rose-400">&times;</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
             </div>
         </div>
-    </div>
+
+        <p class="mt-6 text-center text-[11px] font-medium text-slate-300/80 tracking-wide drop-shadow-xs">
+            &copy; {{ date('Y') }} Sekolah Tinggi Intelijen Negara
+        </p>
+    </main>
 
     <script>
-        function fillCredentials(nip, password) {
-            document.getElementById('nip').value = nip;
-            document.getElementById('password').value = password;
-        }
+        const togglePasswordBtn = document.getElementById('toggle-password');
+        const passwordInput = document.getElementById('password');
+        const iconEye = document.getElementById('icon-eye');
+        const iconEyeOff = document.getElementById('icon-eye-off');
+
+        togglePasswordBtn.addEventListener('click', function () {
+            const isHidden = passwordInput.type === 'password';
+            passwordInput.type = isHidden ? 'text' : 'password';
+            iconEye.classList.toggle('hidden', isHidden);
+            iconEyeOff.classList.toggle('hidden', !isHidden);
+        });
     </script>
 </body>
 </html>

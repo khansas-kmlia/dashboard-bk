@@ -36,11 +36,11 @@ class UserManagementController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'nip' => ['required', 'string', 'max:50', 'unique:users,nip'],
             'role' => ['required', Rule::enum(UserRole::class)],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'max:128'],
         ], [
             'nip.required' => 'NIP wajib diisi.',
             'nip.unique' => 'NIP ini sudah digunakan oleh akun lain.',
-            'password.min' => 'Kata sandi minimal 6 karakter.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
         $user = User::create($validated);
@@ -59,11 +59,22 @@ class UserManagementController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'nip' => ['required', 'string', 'max:50', Rule::unique('users', 'nip')->ignore($user->id)],
             'role' => ['required', Rule::enum(UserRole::class)],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', 'min:8', 'max:128'],
         ], [
             'nip.required' => 'NIP wajib diisi.',
             'nip.unique' => 'NIP ini sudah digunakan oleh akun lain.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
+
+        if (
+            $user->role === UserRole::SuperAdmin
+            && $validated['role'] !== UserRole::SuperAdmin->value
+            && User::query()->where('role', UserRole::SuperAdmin->value)->count() <= 1
+        ) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', 'Tidak dapat mengubah role Super Admin terakhir yang tersisa di sistem.');
+        }
 
         $updateData = [
             'name' => $validated['name'],

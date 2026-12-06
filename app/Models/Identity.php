@@ -170,7 +170,7 @@ class Identity extends Model
     public function scopeFilter(Builder $query, array $filters): Builder
     {
         if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
+            $search = addcslashes(trim((string) $filters['search']), '%_\\');
             $query->where(function (Builder $subQuery) use ($search): void {
                 $subQuery->where('full_name', 'like', "%{$search}%")
                     ->orWhere('cover_name', 'like', "%{$search}%")

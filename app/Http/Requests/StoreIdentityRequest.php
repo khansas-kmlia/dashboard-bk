@@ -14,7 +14,7 @@ class StoreIdentityRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->canAccessIdentitas() ?? false;
     }
 
     /**
@@ -113,7 +113,7 @@ class StoreIdentityRequest extends FormRequest
                 Rule::when($this->filled('total_siblings'), ['lte:total_siblings']),
             ],
             'total_siblings' => ['nullable', 'integer', 'min:1', 'max:20'],
-            'siblings' => ['nullable', 'array'],
+            'siblings' => ['nullable', 'array', 'max:30'],
             'siblings.*.name' => ['required', 'string', 'max:150'],
             'siblings.*.gender' => ['nullable', 'string', Rule::in(Identity::GENDER_OPTIONS)],
             'siblings.*.age' => ['nullable', 'integer', 'min:0', 'max:150'],
@@ -126,7 +126,7 @@ class StoreIdentityRequest extends FormRequest
             'siblings.*.notes' => ['nullable', 'string', 'max:255'],
 
             // Segmen 4: Riwayat Pendidikan
-            'educations' => ['nullable', 'array'],
+            'educations' => ['nullable', 'array', 'max:30'],
             'educations.*.level' => ['required', 'string', Rule::in(Identity::EDUCATION_HISTORY_LEVELS)],
             'educations.*.institution_name' => ['required', 'string', 'max:150'],
             'educations.*.entry_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],

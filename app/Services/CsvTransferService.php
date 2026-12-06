@@ -9,6 +9,25 @@ use Throwable;
 
 class CsvTransferService
 {
+    private const MAX_IMPORT_ROWS = 5000;
+
+    /**
+     * Sanitize cell text to prevent CSV/spreadsheet formula injection (OWASP CWE-1236).
+     */
+    public function sanitizeCsvCell(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        $text = (string) $value;
+        if ($text !== '' && preg_match('/^[=+\-@\t\r]/', $text) === 1 && ! is_numeric($text)) {
+            return "'".$text;
+        }
+
+        return $text;
+    }
+
     /**
      * Stream a UTF-8 BOM CSV file download compatible with Excel and re-import.
      *
@@ -17,6 +36,8 @@ class CsvTransferService
      */
     public function streamCsvDownload(string $filename, array $headers, iterable $rows): StreamedResponse
     {
+        $safeFilename = preg_replace('/[^A-Za-z0-9\-_.]/', '-', $filename) ?: 'export.csv';
+
         return response()->streamDownload(function () use ($headers, $rows): void {
             $handle = fopen('php://output', 'w');
             if ($handle === false) {
@@ -24,18 +45,20 @@ class CsvTransferService
             }
 
             fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, $headers);
+            fputcsv($handle, array_map(fn (string $header): string => $this->sanitizeCsvCell($header), $headers));
 
             foreach ($rows as $row) {
                 fputcsv($handle, array_map(
-                    static fn (mixed $value): string => $value === null ? '' : (string) $value,
+                    fn (mixed $value): string => $this->sanitizeCsvCell($value),
                     $row
                 ));
             }
 
             fclose($handle);
-        }, $filename, [
+        }, $safeFilename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, private',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -98,6 +121,15 @@ class CsvTransferService
 
         while (($rawRow = fgetcsv($handle, 0, $delimiter)) !== false) {
             $lineNumber++;
+
+            if (count($rows) >= self::MAX_IMPORT_ROWS) {
+                fclose($handle);
+
+                return [
+                    'rows' => [],
+                    'error' => 'Jumlah baris melebihi batas maksimum '.self::MAX_IMPORT_ROWS.' baris per impor.',
+                ];
+            }
 
             if (! is_array($rawRow)) {
                 continue;

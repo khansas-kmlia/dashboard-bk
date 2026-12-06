@@ -196,7 +196,8 @@
                                     <form action="{{ route('statuses.destroy', $statusItem) }}"
                                           method="POST"
                                           class="inline"
-                                          onsubmit="return confirm('Hapus status {{ $statusItem->name }}?');">
+                                          data-confirm-name="{{ $statusItem->name }}"
+                                          onsubmit="return confirm('Hapus status ' + this.dataset.confirmName + '?');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"

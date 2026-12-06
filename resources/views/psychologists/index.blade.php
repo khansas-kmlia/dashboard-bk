@@ -155,7 +155,8 @@
                                     <form action="{{ route('psychologists.destroy', $psychologist) }}"
                                           method="POST"
                                           class="inline"
-                                          onsubmit="return confirm('Hapus psikolog {{ $psychologist->name }}?');">
+                                          data-confirm-name="{{ $psychologist->name }}"
+                                          onsubmit="return confirm('Hapus psikolog ' + this.dataset.confirmName + '?');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"

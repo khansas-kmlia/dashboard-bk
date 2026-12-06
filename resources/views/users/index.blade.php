@@ -130,7 +130,8 @@
 
                                     @if (auth()->id() !== $userItem->id)
                                         <form action="{{ route('users.destroy', $userItem) }}" method="POST" class="inline"
-                                              onsubmit="return confirm('Hapus akun {{ $userItem->name }}?');">
+                                              data-confirm-name="{{ $userItem->name }}"
+                                              onsubmit="return confirm('Hapus akun ' + this.dataset.confirmName + '?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

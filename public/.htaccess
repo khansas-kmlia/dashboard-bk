@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Block access to hidden dotfiles and sensitive files
+    RewriteRule "(^|/)\." - [F,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

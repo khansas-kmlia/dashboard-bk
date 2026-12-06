@@ -457,6 +457,9 @@ class CounselingRecordController extends Controller
 
         if ($request->hasFile('documentation_photos')) {
             foreach ($request->file('documentation_photos') as $file) {
+                if (count($kept) >= 10) {
+                    break;
+                }
                 if ($file && $file->isValid()) {
                     $kept[] = $file->store('counseling-photos', 'public');
                 }
@@ -739,8 +742,11 @@ class CounselingRecordController extends Controller
 
         $clean = [];
         foreach ($raw as $key => $value) {
-            if (is_string($key) && (is_string($value) || is_numeric($value))) {
-                $clean[$key] = (string) $value;
+            if (count($clean) >= 40) {
+                break;
+            }
+            if (is_string($key) && preg_match('/^[a-z0-9_]{1,64}$/i', $key) === 1 && (is_string($value) || is_numeric($value))) {
+                $clean[$key] = mb_substr((string) $value, 0, 10000);
             }
         }
 
@@ -768,17 +774,20 @@ class CounselingRecordController extends Controller
             $mime = 'application/pdf';
         }
 
+        $safeFilename = preg_replace('/[^A-Za-z0-9\-_]/', '-', $baseFilename) ?: 'dokumen';
+
         return response($content, 200, [
             'Content-Type' => $mime,
-            'Content-Disposition' => 'attachment; filename="' . $baseFilename . '.' . $resolvedFormat . '"',
-            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            'Content-Disposition' => 'attachment; filename="'.$safeFilename.'.'.$resolvedFormat.'"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, private',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
     /**
      * Export BK report records as CSV for the selected period (Psikologi only).
      */
-    public function exportMonthlyCsv(Request $request): StreamedResponse
+    public function exportMonthlyCsv(Request $request, CsvTransferService $csv): StreamedResponse
     {
         $period = $this->resolveReportPeriod($request);
         $dateField = 'counseling_date';
@@ -796,68 +805,58 @@ class CounselingRecordController extends Controller
 
         $records = $query->get();
 
+        $headers = [
+            'Kode Kasus',
+            'Nama Lengkap',
+            'NIT',
+            'Jabatan',
+            'Prodi',
+            'Tingkat',
+            'L/P',
+            'Kontak Orang Tua',
+            'Kategori Case',
+            'Judul Masalah',
+            'Deskripsi Masalah',
+            'Hasil Konseling',
+            'Urgensi',
+            'Tindak Lanjut',
+            'Rencana',
+            'Tanggal Konseling',
+            'Kesimpulan (Rangkuman Hasil Konseling)',
+            'Psikolog',
+            'Asisten Psikolog',
+            'Status',
+        ];
+
+        $rows = [];
+        foreach ($records as $record) {
+            $rows[] = [
+                $record->case_code,
+                $record->student_name,
+                $record->student_id_number,
+                $record->homeroom_teacher,
+                $record->student_class ?: '-',
+                $record->student_grade ?: '-',
+                $record->gender,
+                $record->parent_contact,
+                $record->case_category->value,
+                $record->case_title,
+                $record->problem_description,
+                $record->counseling_result,
+                $record->severity->value,
+                $record->handling_action,
+                $record->follow_up,
+                $record->counseling_date->format('Y-m-d'),
+                $record->counseling_summary,
+                $record->counselor_name,
+                $record->assistant_psychologist_name,
+                $record->status->value,
+            ];
+        }
+
         $filename = "Laporan-BK-{$period['filename_slug']}.csv";
 
-        return response()->streamDownload(function () use ($records): void {
-            $handle = fopen('php://output', 'w');
-            if ($handle === false) {
-                return;
-            }
-
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, [
-                'Kode Kasus',
-                'Nama Lengkap',
-                'NIT',
-                'Jabatan',
-                'Prodi',
-                'Tingkat',
-                'L/P',
-                'Kontak Orang Tua',
-                'Kategori Case',
-                'Judul Masalah',
-                'Deskripsi Masalah',
-                'Hasil Konseling',
-                'Urgensi',
-                'Tindak Lanjut',
-                'Rencana',
-                'Tanggal Konseling',
-                'Kesimpulan (Rangkuman Hasil Konseling)',
-                'Psikolog',
-                'Asisten Psikolog',
-                'Status',
-            ]);
-
-            foreach ($records as $record) {
-                fputcsv($handle, [
-                    $record->case_code,
-                    $record->student_name,
-                    $record->student_id_number,
-                    $record->homeroom_teacher,
-                    $record->student_class ?: '-',
-                    $record->student_grade ?: '-',
-                    $record->gender,
-                    $record->parent_contact,
-                    $record->case_category->value,
-                    $record->case_title,
-                    $record->problem_description,
-                    $record->counseling_result,
-                    $record->severity->value,
-                    $record->handling_action,
-                    $record->follow_up,
-                    $record->counseling_date->format('Y-m-d'),
-                    $record->counseling_summary,
-                    $record->counselor_name,
-                    $record->assistant_psychologist_name,
-                    $record->status->value,
-                ]);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return $csv->streamCsvDownload($filename, $headers, $rows);
     }
 
     /**

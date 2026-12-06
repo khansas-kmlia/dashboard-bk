@@ -1383,17 +1383,22 @@ class CounselingRecordTest extends TestCase
             'password' => 'rahasia123',
         ]);
 
-        // Login page uses NIP instead of Email and labels Atasan & Psikolog/Konselor cleanly
+        // Login page uses NIP instead of Email and does not expose any demo account information
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('name="nip"', false)
-            ->assertSee('Kepala Unit Bimbingan Konseling')
-            ->assertSee('Psikolog/Konselor')
-            ->assertSee("fillCredentials('198001012005011001', 'password')", false)
-            ->assertSee("fillCredentials('198204122008012002', 'konseling')", false)
-            ->assertSee("fillCredentials('198706152010011003', 'password')", false)
-            ->assertSee("fillCredentials('197503202000011004', 'password')", false)
-            ->assertDontSee('type="email"', false);
+            ->assertSee('images/logo-stin.png', false)
+            ->assertSee('images/login-building-bg.jpg', false)
+            ->assertDontSee('type="email"', false)
+            ->assertDontSee('Portal Administrasi Jurnal Layanan Konseling')
+            ->assertDontSee('fillCredentials', false)
+            ->assertDontSee('198001012005011001')
+            ->assertDontSee('198204122008012002')
+            ->assertDontSee('198706152010011003')
+            ->assertDontSee('197503202000011004')
+            ->assertDontSee('Akun Demo')
+            ->assertDontSee('Kata sandi demo')
+            ->assertDontSee('Tabel Matriks Hak Akses Role');
 
         // Wrong NIP fails validation/auth on nip key
         $this->post(route('login.submit'), [
@@ -1800,16 +1805,17 @@ class CounselingRecordTest extends TestCase
         $staff = User::factory()->create(['role' => UserRole::Staff->value]);
         $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
 
-        // Identitas Export/Import allows Super Admin, Psikologi, and Staff; Rekap/Lembar Kasus Export/Import allows Super Admin & Psikologi
-        $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
+        // Identitas Export (Excel)/Import allows Super Admin, Psikologi, and Staff;
+        // Pencatatan Konseling (bk.create) has no Export/Import panel; Rekap Data Kasus (bk.index) retains Export/Import for Super Admin & Psikologi
+        $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)');
         $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
-        $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk()->assertSee('Export Kasus (CSV)');
+        $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)')->assertDontSee('Export & Import Data Kasus');
 
-        $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
+        $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)');
         $this->actingAs($psikologi)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
-        $this->actingAs($psikologi)->get(route('bk.create'))->assertOk()->assertSee('Export Kasus (CSV)');
+        $this->actingAs($psikologi)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)')->assertDontSee('Export & Import Data Kasus');
 
-        $this->actingAs($staff)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (CSV)');
+        $this->actingAs($staff)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)');
         $this->actingAs($staff)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)');
 
         $this->actingAs($atasan)->get(route('bk.identitas.export'))->assertForbidden();
@@ -1844,9 +1850,11 @@ class CounselingRecordTest extends TestCase
 
         $identitasExport = $this->actingAs($staff)->get(route('bk.identitas.export'));
         $identitasExport->assertOk();
-        $identitasCsv = $identitasExport->streamedContent();
-        $this->assertStringContainsString('full_name,cover_name', $identitasCsv);
-        $this->assertStringContainsString('Taruna Eksport', $identitasCsv);
+        $identitasExport->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $identitasExport->headers->get('Content-Disposition'));
+        $identitasSheetXml = $this->readXlsxWorksheetXml((string) $identitasExport->getContent());
+        $this->assertStringContainsString('Nama Lengkap', $identitasSheetXml);
+        $this->assertStringContainsString('Taruna Eksport', $identitasSheetXml);
 
         $identitasTemplate = $this->actingAs($staff)->get(route('bk.identitas.template'));
         $identitasTemplate->assertOk();
@@ -1936,5 +1944,135 @@ class CounselingRecordTest extends TestCase
         $this->assertNotFalse($logo, 'DOCX archive must embed logo-stin.png');
 
         return $xml;
+    }
+
+    private function readXlsxWorksheetXml(string $xlsxBinary): string
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+        $this->assertNotFalse($tmp);
+        file_put_contents((string) $tmp, $xlsxBinary);
+
+        $zip = new \ZipArchive();
+        $opened = $zip->open((string) $tmp);
+        $this->assertTrue($opened === true, 'XLSX download must be a valid ZIP archive');
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $styles = $zip->getFromName('xl/styles.xml');
+        $zip->close();
+        @unlink((string) $tmp);
+
+        $this->assertNotSame('', $xml);
+        $this->assertNotFalse($styles, 'XLSX archive must include xl/styles.xml');
+
+        return $xml;
+    }
+
+    public function test_security_headers_login_rate_limiting_formula_sanitization_and_a4_pdf(): void
+    {
+        $superAdmin = User::factory()->create([
+            'nip' => '198001012005019999',
+            'role' => UserRole::SuperAdmin->value,
+            'password' => 'SuperAman123',
+        ]);
+
+        // 1. Security headers on login and authenticated routes + no-store cache control
+        $loginRes = $this->get(route('login'))->assertOk();
+        $loginRes->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $loginRes->assertHeader('X-Content-Type-Options', 'nosniff');
+        $loginRes->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $this->assertNotEmpty($loginRes->headers->get('Content-Security-Policy'));
+        $this->assertNotEmpty($loginRes->headers->get('Permissions-Policy'));
+
+        $dashRes = $this->actingAs($superAdmin)->get(route('bk.dashboard'))->assertOk();
+        $this->assertStringContainsString('no-store', (string) $dashRes->headers->get('Cache-Control'));
+
+        // 2. Formula injection sanitization in Identity Excel (.xlsx) export
+        Identity::factory()->create([
+            'full_name' => '=HYPERLINK("http://evil.test","Klik")',
+            'cover_name' => '+CMD|calc',
+            'gender' => 'Laki-laki',
+        ]);
+        $xlsxRes = $this->actingAs($superAdmin)->get(route('bk.identitas.export'))->assertOk();
+        $sheetXml = $this->readXlsxWorksheetXml((string) $xlsxRes->getContent());
+        $this->assertStringContainsString('&apos;=HYPERLINK', $sheetXml);
+        $this->assertStringContainsString('&apos;+CMD|calc', $sheetXml);
+
+        // 3. Period BK report PDF strictly uses ISO A4 MediaBox + CropBox, includes page numbering,
+        //    and never separates any section heading from its content across pages
+        CounselingRecord::factory()->count(6)->create([
+            'counseling_date' => now()->format('Y-m-d'),
+            'counselor_name' => PsychologistItem::names()[0] ?? 'Bella Kissela, M. Psi., Psikolog.',
+        ]);
+
+        $pdfRes = $this->actingAs($superAdmin)->get(route('bk.report.download', [
+            'format' => 'pdf',
+            'period_type' => 'bulanan',
+            'month' => now()->format('Y-m'),
+        ]))->assertOk();
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $pdfBytes = (string) $pdfRes->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdfBytes);
+        $this->assertStringContainsString('/MediaBox [0 0 595.28 841.89]', $pdfBytes);
+        $this->assertStringContainsString('/CropBox [0 0 595.28 841.89]', $pdfBytes);
+        $this->assertStringContainsString('Halaman 1 dari', $pdfBytes);
+
+        preg_match_all('/stream\n(.*?)\nendstream/s', $pdfBytes, $streamMatches);
+        $pageStreams = array_values(array_filter(
+            $streamMatches[1] ?? [],
+            static fn (string $stream): bool => str_contains($stream, 'Halaman ')
+        ));
+        $this->assertNotEmpty($pageStreams);
+
+        $findPageIndex = static function (array $streams, string $needle): int {
+            foreach ($streams as $idx => $content) {
+                if (str_contains($content, $needle)) {
+                    return $idx;
+                }
+            }
+
+            return -1;
+        };
+
+        $this->assertSame(
+            $findPageIndex($pageStreams, 'Tingkat Urgensi & Sebaran per Prodi'),
+            $findPageIndex($pageStreams, 'Prodi / Unit'),
+            'Section III heading must stay on the same page as its dual tables.'
+        );
+        $this->assertSame(
+            $findPageIndex($pageStreams, 'Daftar Rincian Kasus & Layanan Konseling'),
+            $findPageIndex($pageStreams, 'Tindak Lanjut & Rencana'),
+            'Section IV heading must stay on the same page as its table header and first row.'
+        );
+        $this->assertSame(
+            $findPageIndex($pageStreams, '(Penutup)'),
+            $findPageIndex($pageStreams, '(Bogor, '),
+            'Closing section heading must stay on the same page as the signature block.'
+        );
+
+        // 4. Cannot demote the last remaining Super Admin
+        $this->actingAs($superAdmin)
+            ->put(route('users.update', $superAdmin), [
+                'name' => $superAdmin->name,
+                'nip' => $superAdmin->nip,
+                'role' => UserRole::Staff->value,
+            ])
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('error');
+        $this->assertSame(UserRole::SuperAdmin, $superAdmin->fresh()->role);
+
+        // 5. Login brute-force protection locks out after 5 consecutive failed attempts
+        auth()->logout();
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('login.submit'), [
+                'nip' => '198001012005019999',
+                'password' => 'salah-terus',
+            ])->assertSessionHasErrors('nip');
+        }
+
+        $locked = $this->post(route('login.submit'), [
+            'nip' => '198001012005019999',
+            'password' => 'SuperAman123',
+        ]);
+        $locked->assertSessionHasErrors('nip');
+        $this->assertGuest();
     }
 }

@@ -24,11 +24,22 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 18mm 20mm 18mm 20mm;
+                margin: 15mm 15mm 16mm 15mm;
             }
 
             body {
                 background: #ffffff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            thead {
+                display: table-header-group;
+            }
+
+            tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
             }
 
             .no-print {

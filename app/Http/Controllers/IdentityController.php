@@ -6,9 +6,11 @@ use App\Http\Requests\StoreIdentityRequest;
 use App\Models\Identity;
 use App\Models\ProdiItem;
 use App\Services\CsvTransferService;
+use App\Services\ExcelExportService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class IdentityController extends Controller
@@ -100,9 +102,9 @@ class IdentityController extends Controller
     }
 
     /**
-     * Export registered identities as CSV (Super Admin, Psikologi & Staff).
+     * Export registered identities as Excel (.xlsx) (Super Admin, Psikologi & Staff).
      */
-    public function exportCsv(Request $request, CsvTransferService $csv): StreamedResponse
+    public function exportCsv(Request $request, ExcelExportService $excel): HttpResponse
     {
         $records = Identity::query()
             ->filter([
@@ -114,48 +116,49 @@ class IdentityController extends Controller
             ->get();
 
         $rows = [];
-        foreach ($records as $identity) {
+        foreach ($records as $index => $identity) {
             $rows[] = [
+                $index + 1,
                 $identity->full_name,
-                $identity->cover_name,
-                $identity->birth_place,
-                $identity->birth_date?->format('Y-m-d'),
+                $identity->cover_name ?: '-',
+                $identity->birth_place ?: '-',
+                $identity->birth_date?->format('Y-m-d') ?: '-',
                 $identity->gender,
-                $identity->religion,
-                $identity->ethnicity,
-                $identity->address,
-                $identity->whatsapp_number,
-                $identity->email,
-                $identity->prodi,
-                $identity->tingkat,
-                $identity->father_name,
+                $identity->religion ?: '-',
+                $identity->ethnicity ?: '-',
+                $identity->address ?: '-',
+                $identity->whatsapp_number ?: '-',
+                $identity->email ?: '-',
+                $identity->prodi ?: '-',
+                $identity->tingkat ?: '-',
+                $identity->father_name ?: '-',
                 $identity->father_age,
-                $identity->father_education,
-                $identity->father_religion,
-                $identity->father_ethnicity,
-                $identity->father_occupation,
+                $identity->father_education ?: '-',
+                $identity->father_religion ?: '-',
+                $identity->father_ethnicity ?: '-',
+                $identity->father_occupation ?: '-',
                 $identity->father_marriage_order,
                 $identity->father_children_count,
-                $identity->father_address,
-                $identity->mother_name,
+                $identity->father_address ?: '-',
+                $identity->mother_name ?: '-',
                 $identity->mother_age,
-                $identity->mother_education,
-                $identity->mother_religion,
-                $identity->mother_ethnicity,
-                $identity->mother_occupation,
+                $identity->mother_education ?: '-',
+                $identity->mother_religion ?: '-',
+                $identity->mother_ethnicity ?: '-',
+                $identity->mother_occupation ?: '-',
                 $identity->mother_marriage_order,
                 $identity->mother_children_count,
-                $identity->mother_address,
+                $identity->mother_address ?: '-',
                 $identity->child_order,
                 $identity->total_siblings,
-                json_encode($identity->siblings ?? [], JSON_UNESCAPED_UNICODE),
-                json_encode($identity->educations ?? [], JSON_UNESCAPED_UNICODE),
+                $this->formatSiblingsSummary($identity->siblings ?? []),
+                $this->formatEducationsSummary($identity->educations ?? []),
             ];
         }
 
-        $filename = 'Data-Identitas-C-AJI-'.now()->format('Y-m-d').'.csv';
+        $filename = 'Data-Identitas-C-AJI-'.now()->format('Y-m-d').'.xlsx';
 
-        return $csv->streamCsvDownload($filename, $this->identityCsvHeaders(), $rows);
+        return $excel->downloadXlsx($filename, 'Data Identitas', $this->identityExcelHeaders(), $rows);
     }
 
     /**
@@ -281,7 +284,109 @@ class IdentityController extends Controller
     }
 
     /**
-     * Ordered CSV column headers for Identity export/import.
+     * Ordered human-readable Excel column headers for Identity export.
+     *
+     * @return list<string>
+     */
+    private function identityExcelHeaders(): array
+    {
+        return [
+            'No',
+            'Nama Lengkap',
+            'Nama Cover',
+            'Tempat Lahir',
+            'Tanggal Lahir',
+            'Jenis Kelamin',
+            'Agama',
+            'Suku',
+            'Alamat',
+            'No. WhatsApp',
+            'Email',
+            'Prodi',
+            'Tingkat',
+            'Nama Ayah',
+            'Usia Ayah',
+            'Pendidikan Ayah',
+            'Agama Ayah',
+            'Suku Ayah',
+            'Pekerjaan Ayah',
+            'Pernikahan Ke (Ayah)',
+            'Jumlah Anak (Ayah)',
+            'Alamat Ayah',
+            'Nama Ibu',
+            'Usia Ibu',
+            'Pendidikan Ibu',
+            'Agama Ibu',
+            'Suku Ibu',
+            'Pekerjaan Ibu',
+            'Pernikahan Ke (Ibu)',
+            'Jumlah Anak (Ibu)',
+            'Alamat Ibu',
+            'Anak Ke',
+            'Jumlah Bersaudara',
+            'Data Saudara',
+            'Riwayat Pendidikan',
+        ];
+    }
+
+    /**
+     * Format siblings list cleanly for Excel readability.
+     *
+     * @param  array<int, array<string, mixed>>  $siblings
+     */
+    private function formatSiblingsSummary(array $siblings): string
+    {
+        if ($siblings === []) {
+            return '-';
+        }
+
+        $items = [];
+        foreach ($siblings as $index => $sibling) {
+            $name = trim((string) ($sibling['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $meta = array_filter([
+                trim((string) ($sibling['sibling_status'] ?? '')),
+                trim((string) ($sibling['gender'] ?? '')),
+                isset($sibling['age']) && $sibling['age'] !== '' ? $sibling['age'].' thn' : '',
+                trim((string) ($sibling['occupation'] ?? '')),
+            ]);
+            $items[] = ($index + 1).'. '.$name.($meta !== [] ? ' ('.implode(', ', $meta).')' : '');
+        }
+
+        return $items !== [] ? implode("\n", $items) : '-';
+    }
+
+    /**
+     * Format education history list cleanly for Excel readability.
+     *
+     * @param  array<int, array<string, mixed>>  $educations
+     */
+    private function formatEducationsSummary(array $educations): string
+    {
+        if ($educations === []) {
+            return '-';
+        }
+
+        $items = [];
+        foreach ($educations as $index => $edu) {
+            $level = trim((string) ($edu['level'] ?? ''));
+            $inst = trim((string) ($edu['institution_name'] ?? ''));
+            if ($level === '' && $inst === '') {
+                continue;
+            }
+            $years = ((string) ($edu['entry_year'] ?? '') !== '' || (string) ($edu['graduation_year'] ?? '') !== '')
+                ? ' ('.($edu['entry_year'] ?? '?').'-'.($edu['graduation_year'] ?? '?').')'
+                : '';
+            $items[] = ($index + 1).'. '.trim($level.': '.$inst, ': ').$years;
+        }
+
+        return $items !== [] ? implode("\n", $items) : '-';
+    }
+
+    /**
+     * Ordered CSV column headers for Identity template/import.
      *
      * @return list<string>
      */

@@ -30,7 +30,8 @@
                 <span>Edit Identitas</span>
             </a>
             <form action="{{ route('bk.identitas.destroy', $identity) }}" method="POST"
-                  onsubmit="return confirm('Hapus data identitas {{ $identity->full_name }}?');">
+                  data-confirm-name="{{ $identity->full_name }}"
+                  onsubmit="return confirm('Hapus data identitas ' + this.dataset.confirmName + '?');">
                 @csrf
                 @method('DELETE')
                 <button type="submit"

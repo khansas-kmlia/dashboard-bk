@@ -64,10 +64,18 @@ class OfficialDocumentExporter
         }
 
         $photoPaths = [];
-        foreach ($record->documentation_photos ?? [] as $relativePath) {
-            $fullPath = storage_path('app/public/' . ltrim((string) $relativePath, '/\\'));
-            if (is_file($fullPath)) {
-                $photoPaths[] = $fullPath;
+        $publicStorageBase = realpath(storage_path('app/public'));
+        if ($publicStorageBase !== false) {
+            foreach ($record->documentation_photos ?? [] as $relativePath) {
+                $candidate = storage_path('app/public/'.ltrim((string) $relativePath, '/\\'));
+                $realCandidate = realpath($candidate);
+                if (
+                    $realCandidate !== false
+                    && is_file($realCandidate)
+                    && str_starts_with($realCandidate, $publicStorageBase.DIRECTORY_SEPARATOR)
+                ) {
+                    $photoPaths[] = $realCandidate;
+                }
             }
         }
 
@@ -237,7 +245,7 @@ class OfficialDocumentExporter
                 'title' => $pick('sec_variety_title', 'Rekapitulasi Kategori Masalah' . ($selectedCategory !== '' ? " ({$selectedCategory})" : '')),
                 'type' => 'grid_table',
                 'headers' => ['No', 'Kategori Masalah', 'Jumlah', 'Proporsi', 'Selesai', 'Pemantauan'],
-                'widths' => [8, 40, 12, 14, 12, 14],
+                'widths' => [7, 41, 12, 13, 12, 15],
                 'alignments' => ['center', 'left', 'center', 'center', 'center', 'center'],
                 'rows' => $varietyRows,
             ],
@@ -247,13 +255,13 @@ class OfficialDocumentExporter
                 'type' => 'dual_tables',
                 'left' => [
                     'headers' => ['Tingkat Urgensi', 'Jumlah (%)'],
-                    'widths' => [65, 35],
+                    'widths' => [60, 40],
                     'alignments' => ['left', 'center'],
                     'rows' => $severityRows,
                 ],
                 'right' => [
                     'headers' => ['Prodi / Unit', 'Jumlah (%)'],
-                    'widths' => [65, 35],
+                    'widths' => [60, 40],
                     'alignments' => ['left', 'center'],
                     'rows' => $classRows,
                 ],
@@ -286,9 +294,9 @@ class OfficialDocumentExporter
                 'roman' => 'IV.',
                 'title' => $pick('sec_cases_title', 'Daftar Rincian Kasus & Layanan Konseling'),
                 'type' => $caseRows === [] ? 'paragraphs' : 'grid_table',
-                'headers' => ['No', 'Identitas (Nama / Prodi)', 'Kategori & Masalah', 'Tgl Konseling', 'Tindak Lanjut & Rencana', 'Kesimpulan & Psikolog', 'Status'],
-                'widths' => [6, 17, 17, 12, 19, 19, 10],
-                'alignments' => ['center', 'left', 'left', 'left', 'left', 'left', 'center'],
+                'headers' => ['No', 'Identitas', 'Kategori & Masalah', 'Tanggal', 'Tindak Lanjut & Rencana', 'Kesimpulan & Psikolog', 'Status'],
+                'widths' => [5, 16, 17, 11, 20, 20, 11],
+                'alignments' => ['center', 'left', 'left', 'center', 'left', 'left', 'center'],
                 'rows' => $caseRows,
                 'paragraphs' => ['Tidak ada catatan konseling pada periode dan kategori yang dipilih.'],
             ];
@@ -416,11 +424,12 @@ class OfficialDocumentExporter
      */
     public function renderPdf(array $doc): string
     {
+        // Strict ISO 216 A4 Portrait (210mm x 297mm = 595.28pt x 841.89pt)
         $pageWidth = 595.28;
         $pageHeight = 841.89;
-        $marginX = 51.0;
-        $marginTop = 48.0;
-        $marginBottom = 50.0;
+        $marginX = 42.52;
+        $marginTop = 42.52;
+        $marginBottom = 48.0;
         $contentWidth = $pageWidth - (2 * $marginX);
 
         $pages = [];
@@ -541,16 +550,33 @@ class OfficialDocumentExporter
             $y -= 6.0;
         }
 
-        // Sections
-        foreach ($doc['sections'] as $section) {
-            $ensureSpace(34.0);
-            $currentOps[] = $this->pdfText((string) $section['roman'], $marginX, $y, 11.5, true);
-            $currentOps[] = $this->pdfText((string) $section['title'], $marginX + 26.0, $y, 11.5, true);
-            $y -= 17.0;
+        // Sections (every section calculates keep-with-next space BEFORE drawing its heading so no heading is ever orphaned)
+        $sectionList = array_values($doc['sections']);
+        $sectionCount = count($sectionList);
+        $usablePageHeight = $pageHeight - $marginTop - $marginBottom;
+        $signatureBlockHeight = 132.0;
 
+        foreach ($sectionList as $sectionIndex => $section) {
             $secIndent = $marginX + 26.0;
             $secWidth = $contentWidth - 26.0;
             $type = $section['type'] ?? 'paragraphs';
+            $isLastSection = ($sectionIndex === $sectionCount - 1);
+            $headingStep = in_array($type, ['grid_table', 'dual_tables'], true) ? 11.0 : 17.0;
+
+            $minKeepHeight = $this->estimateSectionMinimumKeepHeight(
+                $section,
+                $secWidth,
+                $contentWidth,
+                $headingStep,
+                $isLastSection ? $signatureBlockHeight : 0.0,
+                $usablePageHeight
+            );
+
+            $ensureSpace($minKeepHeight);
+
+            $currentOps[] = $this->pdfText((string) $section['roman'], $marginX, $y, 11.5, true);
+            $currentOps[] = $this->pdfText((string) $section['title'], $marginX + 26.0, $y, 11.5, true);
+            $y -= $headingStep;
 
             if ($type === 'kv_table') {
                 foreach ($section['rows'] as $row) {
@@ -568,7 +594,7 @@ class OfficialDocumentExporter
                     }
                     $y -= 16.5;
                 }
-                $y -= 5.0;
+                $y -= 10.0;
             } elseif ($type === 'paragraphs') {
                 foreach ($section['paragraphs'] as $paragraph) {
                     $subLines = preg_split('/\r\n|\r|\n/', (string) $paragraph) ?: [''];
@@ -582,8 +608,9 @@ class OfficialDocumentExporter
                             $y -= 15.5;
                         }
                     }
-                    $y -= 4.0;
+                    $y -= 5.0;
                 }
+                $y -= 6.0;
             } elseif ($type === 'photos') {
                 $photos = $section['photos'] ?? [];
                 if ($photos === []) {
@@ -621,9 +648,12 @@ class OfficialDocumentExporter
                     }
                 }
             } elseif ($type === 'grid_table') {
+                $isWideTable = count($section['headers']) >= 7;
+                $tableStartX = $isWideTable ? $marginX : $secIndent;
+                $tableWidth = $isWideTable ? $contentWidth : $secWidth;
                 $y = $this->drawPdfTable(
-                    $secIndent,
-                    $secWidth,
+                    $tableStartX,
+                    $tableWidth,
                     $y,
                     $marginBottom,
                     $section['headers'],
@@ -634,13 +664,18 @@ class OfficialDocumentExporter
                     $startNewPage,
                     $y
                 );
-                $y -= 8.0;
+                $y -= 18.0;
             } elseif ($type === 'dual_tables') {
-                $halfW = ($secWidth - 12.0) / 2.0;
+                $gap = 12.0;
+                $halfW = ($secWidth - $gap) / 2.0;
+                $dualTopY = $y;
+                $leftTracker = $dualTopY;
+                $rightTracker = $dualTopY;
+
                 $yLeft = $this->drawPdfTable(
                     $secIndent,
                     $halfW,
-                    $y,
+                    $dualTopY,
                     $marginBottom,
                     $section['left']['headers'],
                     $section['left']['rows'],
@@ -648,12 +683,12 @@ class OfficialDocumentExporter
                     $section['left']['alignments'],
                     $currentOps,
                     $startNewPage,
-                    $y
+                    $leftTracker
                 );
                 $yRight = $this->drawPdfTable(
-                    $secIndent + $halfW + 12.0,
+                    $secIndent + $halfW + $gap,
                     $halfW,
-                    $y,
+                    $dualTopY,
                     $marginBottom,
                     $section['right']['headers'],
                     $section['right']['rows'],
@@ -661,9 +696,9 @@ class OfficialDocumentExporter
                     $section['right']['alignments'],
                     $currentOps,
                     $startNewPage,
-                    $y
+                    $rightTracker
                 );
-                $y = min($yLeft, $yRight) - 10.0;
+                $y = min($yLeft, $yRight) - 18.0;
             }
         }
 
@@ -685,7 +720,141 @@ class OfficialDocumentExporter
 
         $pages[] = implode("\n", $currentOps);
 
+        // Append subtle A4 page numbering footer ("Halaman X dari Y") on each page
+        $totalPages = count($pages);
+        foreach ($pages as $pageIdx => $stream) {
+            $footerLabel = 'Halaman '.($pageIdx + 1).' dari '.$totalPages;
+            $labelW = $this->measurePdfText($footerLabel, 8.5, false);
+            $footerX = $pageWidth - $marginX - $labelW;
+            $footerOps = sprintf(
+                "0.4 0.4 0.4 rg\n%s\n0 0 0 rg",
+                $this->pdfText($footerLabel, $footerX, 24.0, 8.5, false)
+            );
+            $pages[$pageIdx] = $stream."\n".$footerOps;
+        }
+
         return $this->compilePdfDocument($pages, $embeddedImages, $pageWidth, $pageHeight);
+    }
+
+    /**
+     * Compute the minimum vertical space required before a section heading so the heading
+     * is never orphaned from its content (or signature block on the final closing section).
+     *
+     * @param  array<string, mixed>  $section
+     */
+    private function estimateSectionMinimumKeepHeight(
+        array $section,
+        float $secWidth,
+        float $contentWidth,
+        float $headingStep,
+        float $trailingSignatureHeight,
+        float $usablePageHeight
+    ): float {
+        $type = $section['type'] ?? 'paragraphs';
+        $needed = $headingStep + 24.0;
+
+        if ($type === 'kv_table') {
+            $rowsHeight = 0.0;
+            foreach ($section['rows'] ?? [] as $row) {
+                $valLines = $this->wrapTextToWidth((string) ($row[1] ?? ''), $secWidth - 135.0, 11.5, false);
+                $rowsHeight += max(16.5, (count($valLines) * 15.0) + 1.5);
+            }
+            $needed = $headingStep + min($rowsHeight, 260.0);
+        } elseif ($type === 'paragraphs') {
+            $paraHeight = 0.0;
+            foreach ($section['paragraphs'] ?? [] as $paragraph) {
+                $subLines = preg_split('/\r\n|\r|\n/', (string) $paragraph) ?: [''];
+                foreach ($subLines as $sub) {
+                    $wrapped = trim($sub) === '' ? [''] : $this->wrapTextToWidth($sub, $secWidth, 11.5, false);
+                    $paraHeight += count($wrapped) * 15.5;
+                }
+                $paraHeight += 5.0;
+            }
+            $base = $headingStep + min($paraHeight, 120.0);
+            if ($trailingSignatureHeight > 0.0 && ($headingStep + $paraHeight + $trailingSignatureHeight) <= $usablePageHeight) {
+                $needed = $headingStep + $paraHeight + $trailingSignatureHeight;
+            } else {
+                $needed = $base;
+            }
+        } elseif ($type === 'photos') {
+            $photos = $section['photos'] ?? [];
+            $needed = $headingStep + ($photos === [] ? 24.0 : 140.0);
+        } elseif ($type === 'grid_table') {
+            $headers = $section['headers'] ?? [];
+            $rows = array_values($section['rows'] ?? []);
+            $widths = $section['widths'] ?? [];
+            $tableW = count($headers) >= 7 ? $contentWidth : $secWidth;
+
+            $fullTableH = $this->estimatePdfTableHeight($tableW, $headers, $rows, $widths);
+            if (count($rows) <= 10 && ($headingStep + $fullTableH) <= min(360.0, $usablePageHeight)) {
+                // Keep compact summary tables (e.g., Section II) completely intact with their heading
+                $needed = $headingStep + $fullTableH;
+            } else {
+                // For larger tables (e.g., Section IV), always keep heading + table header + at least first row together
+                $firstRowSlice = $rows !== [] ? [$rows[0]] : [];
+                $needed = $headingStep + $this->estimatePdfTableHeight($tableW, $headers, $firstRowSlice, $widths);
+            }
+        } elseif ($type === 'dual_tables') {
+            $halfW = ($secWidth - 12.0) / 2.0;
+            $leftEst = $this->estimatePdfTableHeight(
+                $halfW,
+                $section['left']['headers'],
+                $section['left']['rows'],
+                $section['left']['widths']
+            );
+            $rightEst = $this->estimatePdfTableHeight(
+                $halfW,
+                $section['right']['headers'],
+                $section['right']['rows'],
+                $section['right']['widths']
+            );
+            $needed = $headingStep + max($leftEst, $rightEst);
+        }
+
+        return min($needed, $usablePageHeight - 4.0);
+    }
+
+    /**
+     * Estimate total rendered height of a PDF table so side-by-side dual tables stay aligned.
+     *
+     * @param  array<int, string>  $headers
+     * @param  array<int, array<int, string>>  $rows
+     * @param  array<int, int|float>  $widthsPct
+     */
+    private function estimatePdfTableHeight(float $tableWidth, array $headers, array $rows, array $widthsPct): float
+    {
+        $isWide = count($headers) >= 7;
+        $fontSize = $isWide ? 8.0 : 9.5;
+        $lineH = $isWide ? 10.5 : 12.5;
+        $padX = $isWide ? 3.5 : 5.0;
+        $padY = $isWide ? 4.5 : 5.0;
+
+        $colWidths = [];
+        $sumPct = max(1.0, (float) array_sum($widthsPct));
+        foreach ($widthsPct as $pct) {
+            $colWidths[] = ($pct / $sumPct) * $tableWidth;
+        }
+
+        $measureRow = function (array $cells, bool $isHeader) use ($colWidths, $fontSize, $lineH, $padX, $padY): float {
+            $maxLines = 1;
+            foreach ($cells as $idx => $cellText) {
+                $availW = max(10.0, ($colWidths[$idx] ?? 40.0) - (2 * $padX));
+                $cnt = 0;
+                foreach (preg_split('/\r\n|\r|\n/', (string) $cellText) ?: [''] as $part) {
+                    $cnt += count(trim($part) === '' ? [''] : $this->wrapTextToWidth($part, $availW, $fontSize, $isHeader));
+                }
+                $maxLines = max($maxLines, $cnt);
+            }
+
+            return ($maxLines * $lineH) + (2 * $padY);
+        };
+
+        $total = $measureRow($headers, true);
+        foreach ($rows as $row) {
+            $total += $measureRow($row, false);
+        }
+
+        return $total;
     }
 
     /**
@@ -710,10 +879,11 @@ class OfficialDocumentExporter
         callable $startNewPage,
         float &$pageYTracker
     ): float {
-        $fontSize = count($headers) >= 7 ? 9.0 : 10.0;
-        $lineH = $fontSize + 3.0;
-        $padX = 4.0;
-        $padY = 4.5;
+        $isWide = count($headers) >= 7;
+        $fontSize = $isWide ? 8.0 : 9.5;
+        $lineH = $isWide ? 10.5 : 12.5;
+        $padX = $isWide ? 3.5 : 5.0;
+        $padY = $isWide ? 4.5 : 5.0;
 
         $colWidths = [];
         $sumPct = max(1.0, (float) array_sum($widthsPct));
@@ -721,7 +891,7 @@ class OfficialDocumentExporter
             $colWidths[] = ($pct / $sumPct) * $tableWidth;
         }
 
-        $drawRow = function (array $cells, bool $isHeader, float $rowY) use (
+        $drawRow = function (array $cells, bool $isHeader, float $rowY, bool $shaded = false) use (
             &$currentOps,
             $startX,
             $colWidths,
@@ -756,13 +926,26 @@ class OfficialDocumentExporter
 
             foreach ($colWidths as $idx => $colW) {
                 if ($isHeader) {
-                    $currentOps[] = sprintf('0.94 0.96 0.98 rg %.2F %.2F %.2F %.2F re f 0 0 0 rg', $cursorX, $bottomY, $colW, $rowHeight);
+                    $currentOps[] = sprintf('0.91 0.94 0.97 rg %.2F %.2F %.2F %.2F re f 0 0 0 rg', $cursorX, $bottomY, $colW, $rowHeight);
+                } elseif ($shaded) {
+                    $currentOps[] = sprintf('0.985 0.99 0.996 rg %.2F %.2F %.2F %.2F re f 0 0 0 rg', $cursorX, $bottomY, $colW, $rowHeight);
                 }
-                $currentOps[] = sprintf('0.5 w 0 0 0 RG %.2F %.2F %.2F %.2F re S', $cursorX, $bottomY, $colW, $rowHeight);
 
-                $align = $alignments[$idx] ?? 'left';
-                $textY = $topY - $padY - $fontSize + 1.5;
-                foreach ($wrappedCols[$idx] as $line) {
+                $borderW = $isHeader ? 0.6 : 0.45;
+                $currentOps[] = sprintf('%.2F w 0.15 0.15 0.15 RG %.2F %.2F %.2F %.2F re S 0 0 0 RG', $borderW, $cursorX, $bottomY, $colW, $rowHeight);
+
+                $linesForCell = $wrappedCols[$idx] ?? [''];
+                $align = $isHeader ? 'center' : ($alignments[$idx] ?? 'left');
+
+                if ($isHeader) {
+                    $blockH = count($linesForCell) * $lineH;
+                    $vOffset = max($padY, ($rowHeight - $blockH) / 2.0);
+                    $textY = $topY - $vOffset - $fontSize + 1.5;
+                } else {
+                    $textY = $topY - $padY - $fontSize + 1.5;
+                }
+
+                foreach ($linesForCell as $line) {
                     if ($line !== '') {
                         if ($align === 'center') {
                             $currentOps[] = $this->pdfCenteredText($line, $cursorX + $padX, max(4.0, $colW - (2 * $padX)), $textY, $fontSize, $isHeader);
@@ -780,13 +963,15 @@ class OfficialDocumentExporter
         };
 
         $curY = $startY;
-        if (($curY - 32.0) < $marginBottom) {
+        $firstSlice = $rows !== [] ? [$rows[0]] : [];
+        $minStartH = $this->estimatePdfTableHeight($tableWidth, $headers, $firstSlice, $widthsPct);
+        if (($curY - $minStartH) < $marginBottom) {
             $startNewPage();
             $curY = $pageYTracker;
         }
-        $curY = $drawRow($headers, true, $curY);
+        $curY = $drawRow($headers, true, $curY, false);
 
-        foreach ($rows as $row) {
+        foreach (array_values($rows) as $rowIndex => $row) {
             $maxLines = 1;
             foreach ($row as $idx => $cellText) {
                 $availW = max(10.0, ($colWidths[$idx] ?? 40.0) - (2 * $padX));
@@ -799,9 +984,9 @@ class OfficialDocumentExporter
             $estHeight = ($maxLines * $lineH) + (2 * $padY);
             if (($curY - $estHeight) < $marginBottom) {
                 $startNewPage();
-                $curY = $drawRow($headers, true, $pageYTracker);
+                $curY = $drawRow($headers, true, $pageYTracker, false);
             }
-            $curY = $drawRow($row, false, $curY);
+            $curY = $drawRow($row, false, $curY, ($rowIndex % 2) === 1);
         }
 
         $pageYTracker = $curY;
@@ -1382,6 +1567,8 @@ class OfficialDocumentExporter
             $len = strlen($stream);
             $objects[$contentId] = "<< /Length {$len} >>\nstream\n{$stream}\nendstream";
             $objects[$pageId] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "
+                . sprintf('%.2F %.2F', $pageWidth, $pageHeight)
+                . '] /CropBox [0 0 '
                 . sprintf('%.2F %.2F', $pageWidth, $pageHeight)
                 . "] /Resources {$resources} /Contents {$contentId} 0 R >>";
             $pageRefs[] = "{$pageId} 0 R";

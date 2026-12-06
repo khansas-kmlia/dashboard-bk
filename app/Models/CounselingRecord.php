@@ -115,7 +115,7 @@ class CounselingRecord extends Model
         $dateColumn = 'counseling_date';
 
         if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
+            $search = addcslashes(trim((string) $filters['search']), '%_\\');
             $query->where(function (Builder $subQuery) use ($search): void {
                 $subQuery->where('student_name', 'like', "%{$search}%")
                     ->orWhere('student_id_number', 'like', "%{$search}%")

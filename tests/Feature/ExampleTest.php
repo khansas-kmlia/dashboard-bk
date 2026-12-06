@@ -19,6 +19,7 @@ class ExampleTest extends TestCase
 
         $this->get(route('login'))
             ->assertStatus(200)
-            ->assertSee('Masuk ke Portal C-AJI');
+            ->assertSee('C-AJI')
+            ->assertSee('LOGIN');
     }
 }

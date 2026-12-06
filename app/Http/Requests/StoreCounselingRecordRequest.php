@@ -19,7 +19,7 @@ class StoreCounselingRecordRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->canCreateCounselingCases() ?? false;
     }
 
     /**
@@ -85,20 +85,20 @@ class StoreCounselingRecordRequest extends FormRequest
             'parent_contact' => ['nullable', 'string', 'max:150'],
             'case_category' => ['required', 'string', Rule::in(CaseCategoryItem::allResolved()->pluck('name')->all())],
             'case_title' => ['required', 'string', 'max:255'],
-            'problem_description' => ['required', 'string'],
-            'counseling_result' => ['nullable', 'string'],
+            'problem_description' => ['required', 'string', 'max:10000'],
+            'counseling_result' => ['nullable', 'string', 'max:10000'],
             'severity' => ['required', Rule::enum(CaseSeverity::class)],
-            'handling_action' => ['required', 'string'],
-            'follow_up' => ['nullable', 'string'],
+            'handling_action' => ['required', 'string', 'max:10000'],
+            'follow_up' => ['nullable', 'string', 'max:10000'],
             'status' => ['required', 'string', Rule::in(CaseStatusItem::names())],
             'counseling_date' => ['required', 'date'],
-            'counseling_summary' => ['required', 'string'],
+            'counseling_summary' => ['required', 'string', 'max:10000'],
             'counselor_name' => ['required', 'string', Rule::in(PsychologistItem::names())],
             'assistant_psychologist_name' => ['nullable', 'string', Rule::in(PsychologistItem::names()), 'different:counselor_name'],
             'documentation_photos' => ['nullable', 'array', 'max:10'],
-            'documentation_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'remove_photos' => ['nullable', 'array'],
-            'remove_photos.*' => ['string'],
+            'documentation_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
+            'remove_photos' => ['nullable', 'array', 'max:10'],
+            'remove_photos.*' => ['string', 'max:255'],
         ];
     }
 

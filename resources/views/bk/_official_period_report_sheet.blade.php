@@ -40,8 +40,8 @@
 
     <div class="space-y-4 text-[12pt]">
         <!-- I. Ringkasan Pelaksanaan Layanan -->
-        <div>
-            <div class="flex items-baseline gap-2.5 font-bold">
+        <div class="break-inside-avoid">
+            <div class="flex items-baseline gap-2.5 font-bold break-after-avoid">
                 <span class="w-7 text-right shrink-0">I.</span>
                 <span @if ($isEditable) data-editable="true" data-doc-field="sec_summary_title" @endif>Ringkasan Statistik Layanan Konseling</span>
             </div>
@@ -90,32 +90,32 @@
         </div>
 
         <!-- II. Rekapitulasi Berdasarkan Kategori Masalah -->
-        <div>
-            <div class="flex items-baseline gap-2.5 font-bold">
+        <div class="break-inside-avoid">
+            <div class="flex items-baseline gap-2.5 font-bold break-after-avoid">
                 <span class="w-7 text-right shrink-0">II.</span>
                 <span @if ($isEditable) data-editable="true" data-doc-field="sec_variety_title" @endif>Rekapitulasi Kategori Masalah{{ $activeCategory !== '' ? ' (' . $activeCategory . ')' : '' }}</span>
             </div>
             <div class="pl-9 mt-2">
-                <table class="w-full border-collapse border border-black text-[11pt]">
+                <table class="w-full table-fixed border-collapse border border-black text-[10.5pt] leading-[1.35]">
                     <thead>
                         <tr class="font-bold bg-slate-100">
-                            <th class="border border-black px-2.5 py-1.5 text-center w-10">No</th>
-                            <th class="border border-black px-2.5 py-1.5 text-left">Kategori Masalah</th>
-                            <th class="border border-black px-2.5 py-1.5 text-center w-20">Jumlah</th>
-                            <th class="border border-black px-2.5 py-1.5 text-center w-20">Proporsi</th>
-                            <th class="border border-black px-2.5 py-1.5 text-center w-24">Selesai</th>
-                            <th class="border border-black px-2.5 py-1.5 text-center w-28">Pemantauan</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[8%]">No</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[40%]">Kategori Masalah</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[12%]">Jumlah</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[14%]">Proporsi</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[12%]">Selesai</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[14%]">Pemantauan</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($varietyBreakdown as $row)
-                            <tr>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $loop->iteration }}</td>
-                                <td class="border border-black px-2.5 py-1" @if ($isEditable) data-editable="true" @endif>{{ $row['category'] }}</td>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $row['count'] }}</td>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $row['percentage'] }}%</td>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $row['resolved'] }}</td>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $row['monitoring'] }}</td>
+                            <tr class="even:bg-slate-50/70">
+                                <td class="border border-black px-2 py-1 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $loop->iteration }}</td>
+                                <td class="border border-black px-2 py-1 align-top break-words" @if ($isEditable) data-editable="true" @endif>{{ $row['category'] }}</td>
+                                <td class="border border-black px-2 py-1 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $row['count'] }}</td>
+                                <td class="border border-black px-2 py-1 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $row['percentage'] }}%</td>
+                                <td class="border border-black px-2 py-1 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $row['resolved'] }}</td>
+                                <td class="border border-black px-2 py-1 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $row['monitoring'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -124,45 +124,45 @@
         </div>
 
         <!-- III. Tingkat Urgensi & Sebaran per Prodi -->
-        <div>
-            <div class="flex items-baseline gap-2.5 font-bold">
+        <div class="break-inside-avoid">
+            <div class="flex items-baseline gap-2.5 font-bold break-after-avoid">
                 <span class="w-7 text-right shrink-0">III.</span>
                 <span @if ($isEditable) data-editable="true" data-doc-field="sec_urgensi_title" @endif>Tingkat Urgensi &amp; Sebaran per Prodi</span>
             </div>
-            <div class="pl-9 mt-2 grid grid-cols-2 gap-4">
-                <table class="w-full border-collapse border border-black text-[11pt]">
+            <div class="pl-9 mt-2 grid grid-cols-2 gap-4 items-start break-inside-avoid">
+                <table class="w-full table-fixed border-collapse border border-black text-[10.5pt] leading-[1.35]">
                     <thead>
                         <tr class="font-bold bg-slate-100">
-                            <th class="border border-black px-2.5 py-1.5 text-left">Tingkat Urgensi</th>
-                            <th class="border border-black px-2.5 py-1.5 text-center w-24">Jumlah (%)</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[64%]">Tingkat Urgensi</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[36%]">Jumlah (%)</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($severityBreakdown as $sev)
-                            <tr>
-                                <td class="border border-black px-2.5 py-1" @if ($isEditable) data-editable="true" @endif>{{ $sev['label'] }}</td>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $sev['count'] }} ({{ $sev['percentage'] }}%)</td>
+                            <tr class="even:bg-slate-50/70">
+                                <td class="border border-black px-2 py-1 break-words" @if ($isEditable) data-editable="true" @endif>{{ $sev['label'] }}</td>
+                                <td class="border border-black px-2 py-1 text-center whitespace-nowrap" @if ($isEditable) data-editable="true" @endif>{{ $sev['count'] }} ({{ $sev['percentage'] }}%)</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
 
-                <table class="w-full border-collapse border border-black text-[11pt]">
+                <table class="w-full table-fixed border-collapse border border-black text-[10.5pt] leading-[1.35]">
                     <thead>
                         <tr class="font-bold bg-slate-100">
-                            <th class="border border-black px-2.5 py-1.5 text-left">Prodi / Unit</th>
-                            <th class="border border-black px-2.5 py-1.5 text-center w-24">Jumlah (%)</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[64%]">Prodi / Unit</th>
+                            <th class="border border-black px-2 py-1.5 text-center align-middle w-[36%]">Jumlah (%)</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($classBreakdown as $cls)
-                            <tr>
-                                <td class="border border-black px-2.5 py-1" @if ($isEditable) data-editable="true" @endif>{{ $cls['class'] }}</td>
-                                <td class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>{{ $cls['count'] }} ({{ $cls['percentage'] }}%)</td>
+                            <tr class="even:bg-slate-50/70">
+                                <td class="border border-black px-2 py-1 break-words" @if ($isEditable) data-editable="true" @endif>{{ $cls['class'] }}</td>
+                                <td class="border border-black px-2 py-1 text-center whitespace-nowrap" @if ($isEditable) data-editable="true" @endif>{{ $cls['count'] }} ({{ $cls['percentage'] }}%)</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="2" class="border border-black px-2.5 py-1 text-center" @if ($isEditable) data-editable="true" @endif>Belum ada data</td>
+                                <td colspan="2" class="border border-black px-2 py-1 text-center" @if ($isEditable) data-editable="true" @endif>Belum ada data</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -173,55 +173,55 @@
         @if ($showDetailCases)
             <!-- IV. Rincian Daftar Kasus & Konseling (Hanya Super Admin & Psikologi) -->
             <div>
-                <div class="flex items-baseline gap-2.5 font-bold">
+                <div class="flex items-baseline gap-2.5 font-bold break-after-avoid">
                     <span class="w-7 text-right shrink-0">IV.</span>
                     <span @if ($isEditable) data-editable="true" data-doc-field="sec_cases_title" @endif>Daftar Rincian Kasus &amp; Layanan Konseling</span>
                 </div>
-                <div class="pl-9 mt-2">
+                <div class="mt-2">
                     @if ($records->isEmpty())
-                        <p class="text-[12pt]" @if ($isEditable) data-editable="true" @endif>Tidak ada catatan konseling pada periode dan kategori yang dipilih.</p>
+                        <p class="pl-9 text-[12pt]" @if ($isEditable) data-editable="true" @endif>Tidak ada catatan konseling pada periode dan kategori yang dipilih.</p>
                     @else
-                        <table class="w-full border-collapse border border-black text-[10.5pt]">
+                        <table class="w-full table-fixed border-collapse border border-black text-[9.5pt] leading-[1.35]">
                             <thead>
                                 <tr class="font-bold bg-slate-100">
-                                    <th class="border border-black px-2 py-1.5 text-center w-8">No</th>
-                                    <th class="border border-black px-2 py-1.5 text-left">Identitas (Nama / Prodi)</th>
-                                    <th class="border border-black px-2 py-1.5 text-left">Kategori &amp; Masalah</th>
-                                    <th class="border border-black px-2 py-1.5 text-left w-28">Tgl Konseling</th>
-                                    <th class="border border-black px-2 py-1.5 text-left">Tindak Lanjut &amp; Rencana</th>
-                                    <th class="border border-black px-2 py-1.5 text-left">Kesimpulan &amp; Psikolog</th>
-                                    <th class="border border-black px-2 py-1.5 text-center w-24">Status</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[5%]">No</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[16%]">Identitas</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[17%]">Kategori &amp; Masalah</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[11%]">Tanggal</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[20%]">Tindak Lanjut &amp; Rencana</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[20%]">Kesimpulan &amp; Psikolog</th>
+                                    <th class="border border-black px-1.5 py-1.5 text-center align-middle w-[11%]">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($records as $record)
-                                    <tr class="break-inside-avoid">
-                                        <td class="border border-black px-2 py-1.5 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $loop->iteration }}</td>
-                                        <td class="border border-black px-2 py-1.5 align-top">
+                                    <tr class="break-inside-avoid even:bg-slate-50/70">
+                                        <td class="border border-black px-1.5 py-1.5 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $loop->iteration }}</td>
+                                        <td class="border border-black px-1.5 py-1.5 align-top break-words">
                                             <p class="font-bold" @if ($isEditable) data-editable="true" @endif>{{ $record->student_name }}</p>
                                             <p @if ($isEditable) data-editable="true" @endif>{{ $record->student_class ?: $record->homeroom_teacher }}{{ $record->student_grade ? ' (' . $record->student_grade . ')' : '' }}</p>
                                         </td>
-                                        <td class="border border-black px-2 py-1.5 align-top">
+                                        <td class="border border-black px-1.5 py-1.5 align-top break-words">
                                             <p class="font-bold" @if ($isEditable) data-editable="true" @endif>{{ $record->case_category->value }}</p>
                                             <p @if ($isEditable) data-editable="true" @endif>{{ $record->case_title }}</p>
                                         </td>
-                                        <td class="border border-black px-2 py-1.5 align-top whitespace-nowrap" @if ($isEditable) data-editable="true" @endif>
+                                        <td class="border border-black px-1.5 py-1.5 text-center align-top" @if ($isEditable) data-editable="true" @endif>
                                             {{ $record->counseling_date->locale('id')->translatedFormat('d M Y') }}
                                         </td>
-                                        <td class="border border-black px-2 py-1.5 align-top">
+                                        <td class="border border-black px-1.5 py-1.5 align-top break-words">
                                             <p @if ($isEditable) data-editable="true" @endif>{{ $record->handling_action }}</p>
                                             @if ($record->follow_up)
                                                 <p class="mt-1" @if ($isEditable) data-editable="true" @endif>Rencana: {{ $record->follow_up }}</p>
                                             @endif
                                         </td>
-                                        <td class="border border-black px-2 py-1.5 align-top">
+                                        <td class="border border-black px-1.5 py-1.5 align-top break-words">
                                             <p @if ($isEditable) data-editable="true" @endif>{{ $record->counseling_summary }}</p>
                                             <p class="mt-1" @if ($isEditable) data-editable="true" @endif>Psikolog: {{ $record->counselor_name }}</p>
                                             @if ($record->assistant_psychologist_name)
                                                 <p @if ($isEditable) data-editable="true" @endif>Asisten: {{ $record->assistant_psychologist_name }}</p>
                                             @endif
                                         </td>
-                                        <td class="border border-black px-2 py-1.5 text-center align-top" @if ($isEditable) data-editable="true" @endif>{{ $record->status->value }}</td>
+                                        <td class="border border-black px-1.5 py-1.5 text-center align-top break-words" @if ($isEditable) data-editable="true" @endif>{{ $record->status->value }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
