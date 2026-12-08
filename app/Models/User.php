@@ -65,6 +65,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Super Admin, Psikologi, Staff: can access and record counseling schedules.
+     */
+    public function canAccessSchedules(): bool
+    {
+        return $this->hasRole(UserRole::SuperAdmin, UserRole::Psikologi, UserRole::Staff);
+    }
+
+    /**
      * Super Admin, Psikologi, Staff: can open the create form and submit new counseling records.
      */
     public function canCreateCounselingCases(): bool

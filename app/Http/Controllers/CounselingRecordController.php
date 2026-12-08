@@ -15,6 +15,7 @@ use App\Models\PsychologistItem;
 use App\Models\ReportPrintLog;
 use App\Models\User;
 use App\Services\CsvTransferService;
+use App\Services\ExcelExportService;
 use App\Services\OfficialDocumentExporter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -1018,9 +1019,9 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Export counseling records matching active filters as CSV (Super Admin & Psikologi).
+     * Export counseling records matching active filters as Excel (.xlsx) (Super Admin & Psikologi).
      */
-    public function exportCasesCsv(Request $request, CsvTransferService $csv): StreamedResponse
+    public function exportCasesCsv(Request $request, ExcelExportService $excel): HttpResponse
     {
         $filters = $this->extractIndexFilters($request);
 
@@ -1037,36 +1038,36 @@ class CounselingRecordController extends Controller
                 $record->student_name,
                 $record->student_id_number,
                 $record->homeroom_teacher,
-                $record->student_class,
-                $record->student_grade,
+                $record->student_class ?: '',
+                $record->student_grade ?: '',
                 $record->gender,
-                $record->parent_contact,
+                $record->parent_contact ?: '',
                 $record->case_category->value,
                 $record->case_title,
                 $record->problem_description,
-                $record->counseling_result,
+                $record->counseling_result ?: '',
                 $record->severity->value,
                 $record->handling_action,
-                $record->follow_up,
+                $record->follow_up ?: '',
                 $record->status->value,
                 $record->counseling_date->format('Y-m-d'),
                 $record->counseling_summary,
                 $record->counselor_name,
-                $record->assistant_psychologist_name,
+                $record->assistant_psychologist_name ?: '',
             ];
         }
 
-        $filename = 'Rekap-Data-Kasus-C-AJI-'.Carbon::now()->format('Y-m-d').'.csv';
+        $filename = 'Rekap-Data-Kasus-C-AJI-'.Carbon::now()->format('Y-m-d').'.xlsx';
 
-        return $csv->streamCsvDownload($filename, $this->caseCsvHeaders(), $rows);
+        return $excel->downloadXlsx($filename, 'Rekap Data Kasus', $this->caseExcelHeaders(), $rows);
     }
 
     /**
-     * Download an import-ready CSV template for Counseling Records (Super Admin only).
+     * Download an import-ready Excel (.xlsx) template for Counseling Records (Super Admin & Psikologi).
      */
-    public function downloadCaseTemplate(CsvTransferService $csv): StreamedResponse
+    public function downloadCaseTemplate(ExcelExportService $excel): HttpResponse
     {
-        $sampleCategory = CaseCategoryItem::allResolved()->first()?->name ?? 'Akademik';
+        $sampleCategory = CaseCategoryItem::allResolved()->first()?->name ?? 'Akademik & Belajar';
         $sampleStatus = CaseStatusItem::names()[0] ?? CaseStatus::Monitoring->value;
         $psychologists = PsychologistItem::names();
         $sampleCounselor = $psychologists[0] ?? 'Bella Kissela, M. Psi., Psikolog.';
@@ -1096,23 +1097,23 @@ class CounselingRecordController extends Controller
             $sampleAssistant,
         ];
 
-        return $csv->streamCsvDownload('Template-Import-Kasus-C-AJI.csv', $this->caseCsvHeaders(), [$exampleRow]);
+        return $excel->downloadXlsx('Template-Import-Kasus-C-AJI.xlsx', 'Template Kasus', $this->caseExcelHeaders(), [$exampleRow]);
     }
 
     /**
-     * Import counseling records from an uploaded CSV file (Super Admin only).
+     * Import counseling records from an uploaded Excel (.xlsx) file (Super Admin & Psikologi).
      */
-    public function importCasesCsv(Request $request, CsvTransferService $csv): RedirectResponse
+    public function importCasesCsv(Request $request, ExcelExportService $excel): RedirectResponse
     {
         $request->validate([
-            'import_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+            'import_file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
         ], [
-            'import_file.required' => 'Pilih file CSV data kasus terlebih dahulu.',
-            'import_file.mimes' => 'Format file harus berupa CSV (.csv).',
+            'import_file.required' => 'Pilih file Excel (.xlsx) data kasus terlebih dahulu.',
+            'import_file.mimes' => 'Format file harus berupa Excel (.xlsx).',
             'import_file.max' => 'Ukuran file maksimal 10 MB.',
         ]);
 
-        $parsed = $csv->readCsvFile($request->file('import_file'), $this->caseHeaderAliases());
+        $parsed = $excel->readXlsxFile($request->file('import_file'), $this->caseHeaderAliases());
         if ($parsed['error'] !== null) {
             return redirect()->back()->with('error', $parsed['error']);
         }
@@ -1132,7 +1133,7 @@ class CounselingRecordController extends Controller
         $rowErrors = [];
 
         foreach ($parsed['rows'] as $row) {
-            $result = $this->buildImportedCasePayload($row['data'], $csv, $lookups, $row['line']);
+            $result = $this->buildImportedCasePayload($row['data'], $excel, $lookups, $row['line']);
             if ($result['error'] !== null) {
                 $rowErrors[] = "Baris {$row['line']}: {$result['error']}";
                 continue;
@@ -1195,7 +1196,38 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Ordered CSV column headers for CounselingRecord export/import.
+     * Ordered human-readable Excel column headers for CounselingRecord export/template.
+     *
+     * @return list<string>
+     */
+    private function caseExcelHeaders(): array
+    {
+        return [
+            'Kode Kasus',
+            'Nama Lengkap',
+            'NIT',
+            'Jabatan',
+            'Prodi',
+            'Tingkat',
+            'L/P',
+            'Kontak Orang Tua',
+            'Kategori Case',
+            'Judul Masalah',
+            'Deskripsi Masalah',
+            'Hasil Konseling',
+            'Urgensi',
+            'Penanganan',
+            'Rencana',
+            'Status',
+            'Tanggal Konseling',
+            'Rangkuman Konseling',
+            'Psikolog',
+            'Asisten Psikolog',
+        ];
+    }
+
+    /**
+     * Ordered canonical column keys for CounselingRecord mapping.
      *
      * @return list<string>
      */
@@ -1265,13 +1297,13 @@ class CounselingRecordController extends Controller
     }
 
     /**
-     * Validate and normalize one CSV row for CounselingRecord import.
+     * Validate and normalize one Excel row for CounselingRecord import.
      *
      * @param  array<string, string>  $raw
      * @param  array<string, mixed>  $lookups
      * @return array{data: array<string, mixed>, error: ?string}
      */
-    private function buildImportedCasePayload(array $raw, CsvTransferService $csv, array $lookups, int $line): array
+    private function buildImportedCasePayload(array $raw, ExcelExportService $excel, array $lookups, int $line): array
     {
         $studentName = trim((string) ($raw['student_name'] ?? ''));
         if ($studentName === '') {
@@ -1281,7 +1313,7 @@ class CounselingRecordController extends Controller
         /** @var Identity|null $matchedIdentity */
         $matchedIdentity = $lookups['identities']->get(strtolower($studentName));
 
-        $counselingDate = $csv->parseFlexibleDate($raw['counseling_date'] ?? null);
+        $counselingDate = $excel->parseFlexibleDate($raw['counseling_date'] ?? null);
         if ($counselingDate === null) {
             return ['data' => [], 'error' => 'Tanggal konseling (counseling_date) wajib diisi dengan format YYYY-MM-DD.'];
         }

@@ -2,12 +2,19 @@
 
 namespace App\Services;
 
+use DOMDocument;
+use DOMElement;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 class ExcelExportService
 {
+    private const MAX_IMPORT_ROWS = 5000;
+
     /**
      * Build a standards-compliant Excel (.xlsx) workbook binary with styled header and auto column widths.
      *
@@ -84,6 +91,302 @@ class ExcelExportService
         }
 
         return $text;
+    }
+
+    /**
+     * Parse an uploaded Excel (.xlsx) file (first worksheet) with header-alias normalization.
+     *
+     * @param  array<string, string>  $headerAliases  Normalized lowercase header => canonical key
+     * @return array{rows: list<array{line: int, data: array<string, string>}>, error: ?string}
+     */
+    public function readXlsxFile(UploadedFile $file, array $headerAliases): array
+    {
+        $realPath = $file->getRealPath();
+        if ($realPath === false) {
+            return ['rows' => [], 'error' => 'File Excel (.xlsx) tidak dapat dibaca.'];
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($realPath) !== true) {
+            return ['rows' => [], 'error' => 'File harus berupa dokumen Excel (.xlsx) yang valid.'];
+        }
+
+        $sharedStrings = $this->parseSharedStrings($zip);
+        $sheetPath = $this->resolveFirstWorksheetPath($zip);
+        $sheetXml = $zip->getFromName($sheetPath);
+        $zip->close();
+
+        if (! is_string($sheetXml) || trim($sheetXml) === '') {
+            return ['rows' => [], 'error' => 'Worksheet Excel (.xlsx) tidak ditemukan atau kosong.'];
+        }
+
+        $rawRows = $this->parseWorksheetRows($sheetXml, $sharedStrings);
+        if ($rawRows === null) {
+            return ['rows' => [], 'error' => 'Struktur XML pada file Excel (.xlsx) tidak valid.'];
+        }
+
+        if ($rawRows === []) {
+            return ['rows' => [], 'error' => 'File Excel kosong dan tidak memiliki baris header.'];
+        }
+
+        $headerEntry = array_shift($rawRows);
+        $columnMap = [];
+        foreach ($headerEntry['cells'] as $colIndex => $headerLabel) {
+            $normalized = strtolower(trim($headerLabel));
+            if ($normalized !== '' && isset($headerAliases[$normalized])) {
+                $columnMap[$colIndex] = $headerAliases[$normalized];
+            }
+        }
+
+        if ($columnMap === []) {
+            return [
+                'rows' => [],
+                'error' => 'Header kolom Excel tidak dikenali. Silakan gunakan file hasil Export Excel atau Template Excel yang disediakan.',
+            ];
+        }
+
+        $rows = [];
+        foreach ($rawRows as $entry) {
+            $hasAnyContent = false;
+            foreach ($entry['cells'] as $cellValue) {
+                if (trim($cellValue) !== '') {
+                    $hasAnyContent = true;
+                    break;
+                }
+            }
+
+            if (! $hasAnyContent) {
+                continue;
+            }
+
+            if (count($rows) >= self::MAX_IMPORT_ROWS) {
+                return [
+                    'rows' => [],
+                    'error' => 'Jumlah baris melebihi batas maksimum '.self::MAX_IMPORT_ROWS.' baris per impor.',
+                ];
+            }
+
+            $mapped = [];
+            foreach ($columnMap as $colIndex => $canonicalKey) {
+                $mapped[$canonicalKey] = trim((string) ($entry['cells'][$colIndex] ?? ''));
+            }
+
+            $rows[] = [
+                'line' => $entry['line'],
+                'data' => $mapped,
+            ];
+        }
+
+        if ($rows === []) {
+            return ['rows' => [], 'error' => 'File Excel tidak memiliki baris data untuk diimpor.'];
+        }
+
+        return ['rows' => $rows, 'error' => null];
+    }
+
+    /**
+     * Parse flexible date values including Excel serial date numbers and string formats into Y-m-d or null.
+     */
+    public function parseFlexibleDate(?string $value): ?string
+    {
+        $trimmed = trim((string) $value);
+        if ($trimmed === '' || $trimmed === '-') {
+            return null;
+        }
+
+        if (is_numeric($trimmed)) {
+            $serial = (float) $trimmed;
+            if ($serial >= 1 && $serial <= 100000) {
+                return Carbon::create(1899, 12, 30, 0, 0, 0)->addDays((int) floor($serial))->format('Y-m-d');
+            }
+        }
+
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $format) {
+            try {
+                $parsed = Carbon::createFromFormat($format, $trimmed);
+                if ($parsed !== false && $parsed->format($format) === $trimmed) {
+                    return $parsed->format('Y-m-d');
+                }
+            } catch (Throwable) {
+                // Continue trying other formats
+            }
+        }
+
+        try {
+            return Carbon::parse($trimmed)->format('Y-m-d');
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function parseSharedStrings(ZipArchive $zip): array
+    {
+        $xml = $zip->getFromName('xl/sharedStrings.xml');
+        if (! is_string($xml) || trim($xml) === '') {
+            return [];
+        }
+
+        $dom = $this->loadSafeXml($xml);
+        if (! $dom) {
+            return [];
+        }
+
+        $strings = [];
+        foreach ($dom->getElementsByTagName('si') as $si) {
+            $buffer = '';
+            foreach ($si->getElementsByTagName('t') as $textNode) {
+                $buffer .= $textNode->textContent;
+            }
+            $strings[] = $this->unsanitizeImportedText($buffer);
+        }
+
+        return $strings;
+    }
+
+    private function resolveFirstWorksheetPath(ZipArchive $zip): string
+    {
+        $workbookXml = $zip->getFromName('xl/workbook.xml');
+        $relsXml = $zip->getFromName('xl/_rels/workbook.xml.rels');
+
+        if (is_string($workbookXml) && is_string($relsXml)) {
+            $wbDom = $this->loadSafeXml($workbookXml);
+            $relsDom = $this->loadSafeXml($relsXml);
+
+            if ($wbDom && $relsDom) {
+                $sheetNode = $wbDom->getElementsByTagName('sheet')->item(0);
+                if ($sheetNode instanceof DOMElement) {
+                    $relId = $sheetNode->getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+                    if ($relId === '') {
+                        $relId = $sheetNode->getAttribute('r:id');
+                    }
+
+                    foreach ($relsDom->getElementsByTagName('Relationship') as $rel) {
+                        if ($rel->getAttribute('Id') === $relId) {
+                            $target = ltrim($rel->getAttribute('Target'), '/');
+                            if (! str_starts_with($target, 'xl/')) {
+                                $target = 'xl/'.ltrim($target, './');
+                            }
+                            if ($zip->locateName($target) !== false) {
+                                return $target;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return 'xl/worksheets/sheet1.xml';
+    }
+
+    /**
+     * @param  list<string>  $sharedStrings
+     * @return list<array{line: int, cells: array<int, string>}>|null
+     */
+    private function parseWorksheetRows(string $sheetXml, array $sharedStrings): ?array
+    {
+        $dom = $this->loadSafeXml($sheetXml);
+        if (! $dom) {
+            return null;
+        }
+
+        $rows = [];
+        $fallbackLine = 0;
+
+        foreach ($dom->getElementsByTagName('row') as $rowNode) {
+            $fallbackLine++;
+            $lineNumber = (int) ($rowNode->getAttribute('r') ?: $fallbackLine);
+            $cells = [];
+            $sequentialCol = 0;
+
+            foreach ($rowNode->childNodes as $child) {
+                if (! $child instanceof DOMElement || $child->localName !== 'c') {
+                    continue;
+                }
+
+                $ref = $child->getAttribute('r');
+                $colIndex = $ref !== '' ? $this->columnIndexFromRef($ref) : $sequentialCol;
+                $sequentialCol = $colIndex + 1;
+
+                $cells[$colIndex] = $this->extractCellValue($child, $sharedStrings);
+            }
+
+            if ($cells !== []) {
+                $rows[] = [
+                    'line' => $lineNumber,
+                    'cells' => $cells,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<string>  $sharedStrings
+     */
+    private function extractCellValue(DOMElement $cell, array $sharedStrings): string
+    {
+        $type = $cell->getAttribute('t');
+
+        if ($type === 'inlineStr') {
+            $buffer = '';
+            foreach ($cell->getElementsByTagName('t') as $textNode) {
+                $buffer .= $textNode->textContent;
+            }
+
+            return $this->unsanitizeImportedText($buffer);
+        }
+
+        $valueNode = $cell->getElementsByTagName('v')->item(0);
+        if ($valueNode === null) {
+            return '';
+        }
+
+        $raw = $valueNode->textContent;
+        if ($type === 's') {
+            return $sharedStrings[(int) $raw] ?? '';
+        }
+
+        return $this->unsanitizeImportedText($raw);
+    }
+
+    private function columnIndexFromRef(string $cellRef): int
+    {
+        if (preg_match('/^([A-Za-z]+)/', $cellRef, $matches) !== 1) {
+            return 0;
+        }
+
+        $letters = strtoupper($matches[1]);
+        $index = 0;
+        $length = strlen($letters);
+        for ($i = 0; $i < $length; $i++) {
+            $index = ($index * 26) + (ord($letters[$i]) - 64);
+        }
+
+        return max(0, $index - 1);
+    }
+
+    private function unsanitizeImportedText(string $text): string
+    {
+        if ($text !== '' && preg_match("/^'[=+\\-@\\t\\r]/", $text) === 1) {
+            return substr($text, 1);
+        }
+
+        return $text;
+    }
+
+    private function loadSafeXml(string $xml): ?DOMDocument
+    {
+        $dom = new DOMDocument;
+        $previousErrors = libxml_use_internal_errors(true);
+        $loaded = $dom->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousErrors);
+
+        return $loaded ? $dom : null;
     }
 
     private function sanitizeSheetTitle(string $title): string

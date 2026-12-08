@@ -4,7 +4,7 @@
 @section('page_subtitle', 'Profil lengkap ' . $identity->full_name . ($identity->cover_name ? ' (Cover: ' . $identity->cover_name . ')' : ''))
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-6 no-print">
     <!-- Top Bar Actions -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print">
         <div>
@@ -21,10 +21,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button" onclick="window.print()"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                <span>Cetak Biodata</span>
+            <button type="button"
+                    id="btn-cetak-identitas"
+                    onclick="window.print()"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
+                <span>Cetak</span>
             </button>
+            <a href="{{ route('bk.identitas.download', $identity) }}"
+               class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors">
+                <span>Download PDF</span>
+            </a>
             <a href="{{ route('bk.identitas.edit', $identity) }}"
                class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition-colors">
                 <span>Edit Identitas</span>
@@ -285,6 +291,89 @@
             </div>
         @endif
     </div>
+
+    <!-- Segmen 5: Riwayat Kesehatan Fisik dan Psikologis -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/80 bg-slate-50/50">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-sky-600">Segmen 5 — Riwayat Kesehatan Fisik dan Psikologis</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Catatan kondisi kesehatan fisik dan psikologis beserta keterangan tambahan bila Ya</p>
+        </div>
+
+        <div class="p-6 overflow-x-auto">
+            @php
+                $normalizedHealth = \App\Models\Identity::normalizeHealthHistory($identity->health_history ?? []);
+                $healthGroups = collect(\App\Models\Identity::HEALTH_HISTORY_QUESTIONS)
+                    ->map(fn (array $meta, string $key): array => array_merge($meta, ['key' => $key]))
+                    ->groupBy('aspect');
+            @endphp
+            <table class="min-w-full border-collapse border border-slate-300 text-left text-xs">
+                <thead>
+                    <tr class="bg-slate-200/80 border-b border-slate-300">
+                        <th colspan="6" class="px-4 py-2.5 text-center font-extrabold uppercase tracking-wide text-slate-900">
+                            RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS
+                        </th>
+                    </tr>
+                    <tr class="bg-slate-100 border-b border-slate-300 font-bold text-slate-900">
+                        <th class="px-4 py-2.5 text-center border-r border-slate-300 w-28">Aspek</th>
+                        <th class="px-3 py-2.5 text-center border-r border-slate-300 w-14">No.</th>
+                        <th class="px-4 py-2.5 border-r border-slate-300 min-w-[240px]">Pertanyaan</th>
+                        <th class="px-3 py-2.5 text-center border-r border-slate-300 w-20">Tidak</th>
+                        <th class="px-3 py-2.5 text-center border-r border-slate-300 w-20">Ya</th>
+                        <th class="px-4 py-2.5 min-w-[220px]">Keterangan (bila Ya)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-300 bg-white">
+                    @foreach ($healthGroups as $aspectName => $aspectItems)
+                        @foreach ($aspectItems as $item)
+                            @php
+                                $qKey = $item['key'];
+                                $entry = $normalizedHealth[$qKey] ?? ['answer' => null, 'notes' => null];
+                            @endphp
+                            <tr>
+                                @if ($loop->first)
+                                    <td rowspan="{{ $aspectItems->count() }}"
+                                        class="px-4 py-3 text-center font-extrabold text-slate-900 bg-slate-50/60 border-r border-slate-300 align-middle">
+                                        {{ $aspectName }}
+                                    </td>
+                                @endif
+                                <td class="px-3 py-2.5 text-center font-semibold text-slate-700 border-r border-slate-300">
+                                    {{ $item['no'] }}.
+                                </td>
+                                <td class="px-4 py-2.5 text-slate-900 font-medium border-r border-slate-300">
+                                    {{ $item['question'] }}
+                                </td>
+                                <td class="px-3 py-2.5 text-center font-bold border-r border-slate-300">
+                                    @if ($entry['answer'] === 'Tidak')
+                                        <span class="inline-flex items-center justify-center rounded bg-slate-100 px-2 py-0.5 text-slate-800">&check;</span>
+                                    @else
+                                        <span class="text-slate-300">-</span>
+                                    @endif
+                                </td>
+                                <td class="px-3 py-2.5 text-center font-bold border-r border-slate-300">
+                                    @if ($entry['answer'] === 'Ya')
+                                        <span class="inline-flex items-center justify-center rounded bg-amber-100 px-2 py-0.5 text-amber-800">&check;</span>
+                                    @else
+                                        <span class="text-slate-300">-</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-2.5 text-slate-700">
+                                    {{ $entry['notes'] ?: '-' }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{{-- Lembar cetak resmi A4 untuk dialog print browser (tidak tampil di layar) --}}
+<div class="print-only">
+    @include('bk._official_identity_sheet', [
+        'identity' => $identity,
+        'nit' => $nit,
+    ])
 </div>
 @endsection
 

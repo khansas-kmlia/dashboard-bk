@@ -21,6 +21,8 @@
 /storage/*.key
 /storage/pail
 /vendor
+/whatsapp-gateway/node_modules
+/whatsapp-gateway/auth_info
 _ide_helper.php
 Homestead.json
 Homestead.yaml

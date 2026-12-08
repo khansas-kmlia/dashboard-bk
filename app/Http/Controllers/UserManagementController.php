@@ -24,22 +24,29 @@ class UserManagementController extends Controller
         return view('users.index', [
             'users' => $users,
             'roles' => UserRole::cases(),
+            'creatableRoles' => $this->creatableRoles(),
         ]);
     }
 
     /**
-     * Store a newly created user account in storage.
+     * Store a newly created user account in storage (Super Admin cannot be created here).
      */
     public function store(Request $request): RedirectResponse
     {
+        $creatableValues = array_map(
+            static fn (UserRole $role): string => $role->value,
+            $this->creatableRoles()
+        );
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'nip' => ['required', 'string', 'max:50', 'unique:users,nip'],
-            'role' => ['required', Rule::enum(UserRole::class)],
+            'role' => ['required', Rule::in($creatableValues)],
             'password' => ['required', 'string', 'min:8', 'max:128'],
         ], [
             'nip.required' => 'NIP wajib diisi.',
             'nip.unique' => 'NIP ini sudah digunakan oleh akun lain.',
+            'role.in' => 'Role Super Admin tidak dapat ditambahkan. Sistem hanya mengizinkan 1 akun Super Admin.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
@@ -66,6 +73,12 @@ class UserManagementController extends Controller
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
+        if ($user->role !== UserRole::SuperAdmin && $validated['role'] === UserRole::SuperAdmin->value) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', 'Tidak dapat menambahkan atau mengubah akun menjadi Super Admin. Sistem hanya mengizinkan 1 akun Super Admin.');
+        }
+
         if (
             $user->role === UserRole::SuperAdmin
             && $validated['role'] !== UserRole::SuperAdmin->value
@@ -91,6 +104,19 @@ class UserManagementController extends Controller
         return redirect()
             ->route('users.index')
             ->with('success', "Akun {$user->name} berhasil diperbarui menjadi {$user->role->label()}.");
+    }
+
+    /**
+     * Roles allowed to be assigned when creating or promoting non-SuperAdmin accounts.
+     *
+     * @return list<UserRole>
+     */
+    private function creatableRoles(): array
+    {
+        return array_values(array_filter(
+            UserRole::cases(),
+            static fn (UserRole $role): bool => $role !== UserRole::SuperAdmin
+        ));
     }
 
     /**

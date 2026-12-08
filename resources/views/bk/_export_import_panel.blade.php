@@ -28,7 +28,7 @@
                     <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                     </svg>
-                    <span>Template CSV</span>
+                    <span>Template Excel</span>
                 </a>
 
                 <form action="{{ $importUrl }}"
@@ -38,9 +38,9 @@
                     @csrf
                     <input type="file"
                            name="import_file"
-                           accept=".csv,.txt"
+                           accept=".xlsx"
                            required
-                           aria-label="Pilih file CSV untuk diimpor"
+                           aria-label="Pilih file Excel (.xlsx) untuk diimpor"
                            class="block max-w-[220px] text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
                     <button type="submit"
                             class="h-8 inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-500 transition-colors cursor-pointer">

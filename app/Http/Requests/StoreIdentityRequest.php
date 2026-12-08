@@ -131,6 +131,12 @@ class StoreIdentityRequest extends FormRequest
             'educations.*.institution_name' => ['required', 'string', 'max:150'],
             'educations.*.entry_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],
             'educations.*.graduation_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],
+
+            // Segmen 5: Riwayat Kesehatan Fisik dan Psikologis
+            'health_history' => ['nullable', 'array'],
+            'health_history.*' => ['nullable', 'array'],
+            'health_history.*.answer' => ['nullable', 'string', Rule::in(['Tidak', 'Ya'])],
+            'health_history.*.notes' => ['nullable', 'string', 'max:500'],
         ];
     }
 
@@ -159,6 +165,8 @@ class StoreIdentityRequest extends FormRequest
             'siblings.*.name' => 'nama saudara',
             'educations.*.level' => 'jenjang pendidikan',
             'educations.*.institution_name' => 'nama lembaga pendidikan',
+            'health_history.*.answer' => 'jawaban riwayat kesehatan',
+            'health_history.*.notes' => 'keterangan riwayat kesehatan',
         ];
     }
 

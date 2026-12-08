@@ -12,6 +12,11 @@
     if (empty($educationsData) && ! $isEdit) {
         $educationsData = [['level' => '', 'institution_name' => '', 'entry_year' => '', 'graduation_year' => '']];
     }
+
+    $healthHistoryData = old('health_history', $isEdit ? ($identity->health_history ?? []) : []);
+    if (! is_array($healthHistoryData)) {
+        $healthHistoryData = [];
+    }
 @endphp
 
 @if ($errors->any())
@@ -41,7 +46,7 @@
                     <p class="text-xs text-slate-500">Informasi pribadi lengkap, identitas cover, kontak, dan penempatan prodi/tingkat</p>
                 </div>
             </div>
-            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 1 / 4</span>
+            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 1 / 5</span>
         </div>
 
         <div class="space-y-4 mt-5">
@@ -212,7 +217,7 @@
                     <p class="text-xs text-slate-500">Data identitas orang tua kandung / wali meliputi data lengkap Ayah dan Ibu</p>
                 </div>
             </div>
-            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 2 / 4</span>
+            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 2 / 5</span>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-5">
@@ -372,7 +377,7 @@
                     <p class="text-xs text-slate-500">Keterangan urutan kelahiran dan data seluruh saudara</p>
                 </div>
             </div>
-            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg self-start sm:self-auto">Segmen 3 / 4</span>
+            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg self-start sm:self-auto">Segmen 3 / 5</span>
         </div>
 
         <!-- Kalimat Dropdown Anak ke ... dari ... bersaudara -->
@@ -505,7 +510,7 @@
                         class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-sky-500 transition-colors cursor-pointer">
                     <span>+ Tambah Riwayat Pendidikan</span>
                 </button>
-                <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 4 / 4</span>
+                <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 4 / 5</span>
             </div>
         </div>
 
@@ -554,10 +559,103 @@
         </p>
     </div>
 
+    <!-- SEGMEN 5: RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
+        <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-sky-600 text-white font-bold text-sm flex items-center justify-center shrink-0">5</span>
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Riwayat Kesehatan Fisik dan Psikologis</h2>
+                    <p class="text-xs text-slate-500">Pilih Tidak atau Ya untuk setiap poin pertanyaan kesehatan fisik dan psikologis, serta isi keterangan bila memilih Ya</p>
+                </div>
+            </div>
+            <span class="text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">Segmen 5 / 5</span>
+        </div>
+
+        <div class="mt-5 overflow-x-auto rounded-xl border border-slate-300">
+            <table class="min-w-full border-collapse text-left text-xs sm:text-sm">
+                <thead>
+                    <tr class="bg-slate-200/80 border-b border-slate-300">
+                        <th colspan="6" class="px-4 py-2.5 text-center font-extrabold uppercase tracking-wide text-slate-900">
+                            RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS
+                        </th>
+                    </tr>
+                    <tr class="bg-slate-100 border-b border-slate-300 font-bold text-slate-900">
+                        <th scope="col" class="px-4 py-2.5 text-center border-r border-slate-300 w-28">Aspek</th>
+                        <th scope="col" class="px-3 py-2.5 text-center border-r border-slate-300 w-14">No.</th>
+                        <th scope="col" class="px-4 py-2.5 border-r border-slate-300 min-w-[240px]">Pertanyaan</th>
+                        <th scope="col" class="px-3 py-2.5 text-center border-r border-slate-300 w-20">Tidak</th>
+                        <th scope="col" class="px-3 py-2.5 text-center border-r border-slate-300 w-20">Ya</th>
+                        <th scope="col" class="px-4 py-2.5 min-w-[240px]">Keterangan (bila Ya)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-300 bg-white">
+                    @php
+                        $healthGroups = collect(\App\Models\Identity::HEALTH_HISTORY_QUESTIONS)
+                            ->map(fn (array $meta, string $key): array => array_merge($meta, ['key' => $key]))
+                            ->groupBy('aspect');
+                    @endphp
+                    @foreach ($healthGroups as $aspectName => $aspectItems)
+                        @foreach ($aspectItems as $item)
+                            @php
+                                $qKey = $item['key'];
+                                $entry = is_array($healthHistoryData[$qKey] ?? null) ? $healthHistoryData[$qKey] : [];
+                                $selectedAnswer = (string) ($entry['answer'] ?? '');
+                                $notesValue = (string) ($entry['notes'] ?? '');
+                            @endphp
+                            <tr class="hover:bg-slate-50/70">
+                                @if ($loop->first)
+                                    <td rowspan="{{ $aspectItems->count() }}"
+                                        class="px-4 py-3 text-center font-extrabold text-slate-900 bg-slate-50/60 border-r border-slate-300 align-middle">
+                                        {{ $aspectName }}
+                                    </td>
+                                @endif
+                                <td class="px-3 py-2.5 text-center font-semibold text-slate-700 border-r border-slate-300">
+                                    {{ $item['no'] }}.
+                                </td>
+                                <td class="px-4 py-2.5 text-slate-900 font-medium border-r border-slate-300">
+                                    {{ $item['question'] }}
+                                </td>
+                                <td class="px-3 py-2.5 text-center border-r border-slate-300">
+                                    <label class="inline-flex items-center justify-center w-full py-1 cursor-pointer">
+                                        <input type="radio"
+                                               name="health_history[{{ $qKey }}][answer]"
+                                               value="Tidak"
+                                               @checked($selectedAnswer === 'Tidak')
+                                               aria-label="{{ $item['question'] }} - Tidak"
+                                               class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer">
+                                    </label>
+                                </td>
+                                <td class="px-3 py-2.5 text-center border-r border-slate-300">
+                                    <label class="inline-flex items-center justify-center w-full py-1 cursor-pointer">
+                                        <input type="radio"
+                                               name="health_history[{{ $qKey }}][answer]"
+                                               value="Ya"
+                                               @checked($selectedAnswer === 'Ya')
+                                               aria-label="{{ $item['question'] }} - Ya"
+                                               class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer">
+                                    </label>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <input type="text"
+                                           name="health_history[{{ $qKey }}][notes]"
+                                           value="{{ $notesValue }}"
+                                           placeholder="Isi keterangan bila Ya..."
+                                           aria-label="Keterangan {{ $item['question'] }}"
+                                           class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+                                </td>
+                            </tr>
+                        @endforeach
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- Form Submit Bar -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
         <p class="text-xs text-slate-500">
-            Pastikan <strong class="text-slate-700">Data Diri, Identitas Keluarga, Urutan Saudara, dan Riwayat Pendidikan</strong> telah diperiksa sebelum disimpan.
+            Pastikan <strong class="text-slate-700">Data Diri, Identitas Keluarga, Urutan Saudara, Riwayat Pendidikan, dan Riwayat Kesehatan</strong> telah diperiksa sebelum disimpan.
         </p>
         <div class="flex items-center gap-3">
             @if ($isEdit)

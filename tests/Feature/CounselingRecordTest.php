@@ -8,14 +8,18 @@ use App\Enums\CaseStatus;
 use App\Enums\UserRole;
 use App\Models\CaseStatusItem;
 use App\Models\CounselingRecord;
+use App\Models\CounselingSchedule;
 use App\Models\Identity;
 use App\Models\ProdiItem;
 use App\Models\PsychologistItem;
 use App\Models\ReportPrintLog;
 use App\Models\User;
+use App\Services\WhatsAppService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -558,6 +562,16 @@ class CounselingRecordTest extends TestCase
                     'graduation_year' => 2022,
                 ],
             ],
+            'health_history' => [
+                'chronic_illness' => ['answer' => 'Tidak', 'notes' => ''],
+                'hospitalized_or_surgery' => ['answer' => 'Ya', 'notes' => 'Operasi usus buntu tahun 2021'],
+                'allergy' => ['answer' => 'Ya', 'notes' => 'Alergi debu dan udang'],
+                'routine_medication' => ['answer' => 'Tidak', 'notes' => ''],
+                'psychologist_visit' => ['answer' => 'Tidak', 'notes' => ''],
+                'severe_trauma' => ['answer' => 'Tidak', 'notes' => ''],
+                'severe_problem' => ['answer' => 'Ya', 'notes' => 'Tekanan penyesuaian semester baru'],
+                'family_mental_disorder' => ['answer' => 'Tidak', 'notes' => ''],
+            ],
         ];
 
         $response = $this->actingAs($staff)->post(route('bk.identitas.store'), $payload);
@@ -570,8 +584,12 @@ class CounselingRecordTest extends TestCase
         $this->assertSame('Ibu Kartini', $identity->mother_name);
         $this->assertCount(2, $identity->siblings);
         $this->assertCount(1, $identity->educations);
+        $this->assertSame('Ya', $identity->health_history['hospitalized_or_surgery']['answer']);
+        $this->assertSame('Operasi usus buntu tahun 2021', $identity->health_history['hospitalized_or_surgery']['notes']);
+        $this->assertSame('Tidak', $identity->health_history['chronic_illness']['answer']);
+        $this->assertNull($identity->health_history['chronic_illness']['notes']);
 
-        // Show page renders all 4 segments
+        // Show page renders all 5 segments including Riwayat Kesehatan Fisik dan Psikologis
         $this->actingAs($staff)
             ->get(route('bk.identitas.show', $identity))
             ->assertOk()
@@ -580,7 +598,11 @@ class CounselingRecordTest extends TestCase
             ->assertSee('Bpk. Gunawan')
             ->assertSee('Ibu Kartini')
             ->assertSee('Larasati')
-            ->assertSee('SMA Negeri 3 Bandung');
+            ->assertSee('SMA Negeri 3 Bandung')
+            ->assertSee('RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS')
+            ->assertSee('Operasi usus buntu tahun 2021')
+            ->assertSee('Alergi debu dan udang')
+            ->assertSee('Riwayat gangguan jiwa di keluarga');
 
         // Edit & update
         $this->actingAs($staff)
@@ -1436,6 +1458,39 @@ class CounselingRecordTest extends TestCase
             'nip' => '197909092005011005',
             'role' => UserRole::Atasan->value,
         ]);
+
+        // Manajemen Akun form omits Super Admin role option and rejects creating or promoting a second Super Admin
+        $this->actingAs($superAdmin)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertDontSee('<option value="super_admin"', false)
+            ->assertSee('<option value="psikologi"', false)
+            ->assertSee('<option value="staff"', false)
+            ->assertSee('<option value="atasan"', false);
+
+        $this->actingAs($superAdmin)
+            ->post(route('users.store'), [
+                'name' => 'Super Admin Kedua',
+                'nip' => '198001012005011098',
+                'role' => UserRole::SuperAdmin->value,
+                'password' => 'secret123',
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['nip' => '198001012005011098']);
+        $this->assertSame(1, User::query()->where('role', UserRole::SuperAdmin->value)->count());
+
+        $atasanUser = User::where('nip', '197909092005011005')->firstOrFail();
+        $this->actingAs($superAdmin)
+            ->put(route('users.update', $atasanUser), [
+                'name' => $atasanUser->name,
+                'nip' => $atasanUser->nip,
+                'role' => UserRole::SuperAdmin->value,
+            ])
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('error');
+
+        $this->assertSame(UserRole::Atasan, $atasanUser->fresh()->role);
     }
 
     public function test_periodic_official_report_print_supports_category_filter_and_automatic_letter_numbering(): void
@@ -1805,18 +1860,18 @@ class CounselingRecordTest extends TestCase
         $staff = User::factory()->create(['role' => UserRole::Staff->value]);
         $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
 
-        // Identitas Export (Excel)/Import allows Super Admin, Psikologi, and Staff;
-        // Pencatatan Konseling (bk.create) has no Export/Import panel; Rekap Data Kasus (bk.index) retains Export/Import for Super Admin & Psikologi
-        $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)');
-        $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
-        $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)')->assertDontSee('Export & Import Data Kasus');
+        // Identitas Export/Import (Excel .xlsx) allows Super Admin, Psikologi, and Staff;
+        // Pencatatan Konseling (bk.create) has no Export/Import panel; Rekap Data Kasus (bk.index) uses Excel (.xlsx) for Super Admin & Psikologi
+        $this->actingAs($superAdmin)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)')->assertSee('Template Excel')->assertSee('Import Excel');
+        $this->actingAs($superAdmin)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (Excel)')->assertSee('Template Excel')->assertSee('Import Excel');
+        $this->actingAs($superAdmin)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (Excel)')->assertDontSee('Export & Import');
 
         $this->actingAs($psikologi)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)');
-        $this->actingAs($psikologi)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (CSV)');
-        $this->actingAs($psikologi)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)')->assertDontSee('Export & Import Data Kasus');
+        $this->actingAs($psikologi)->get(route('bk.index'))->assertOk()->assertSee('Export Kasus (Excel)');
+        $this->actingAs($psikologi)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (Excel)')->assertDontSee('Export & Import');
 
         $this->actingAs($staff)->get(route('bk.identitas'))->assertOk()->assertSee('Export Identitas (Excel)');
-        $this->actingAs($staff)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (CSV)');
+        $this->actingAs($staff)->get(route('bk.create'))->assertOk()->assertDontSee('Export Kasus (Excel)');
 
         $this->actingAs($atasan)->get(route('bk.identitas.export'))->assertForbidden();
         $this->actingAs($atasan)->get(route('bk.identitas.template'))->assertForbidden();
@@ -1828,7 +1883,7 @@ class CounselingRecordTest extends TestCase
             $this->actingAs($restrictedCaseUser)->post(route('bk.import'))->assertForbidden();
         }
 
-        // Seed existing Identity & Record and verify CSV Export + Template
+        // Seed existing Identity & Record and verify Excel (.xlsx) Export + Template
         $existingIdentity = Identity::factory()->create([
             'full_name' => 'Taruna Eksport',
             'cover_name' => 'Bayangan Timur',
@@ -1858,15 +1913,28 @@ class CounselingRecordTest extends TestCase
 
         $identitasTemplate = $this->actingAs($staff)->get(route('bk.identitas.template'));
         $identitasTemplate->assertOk();
-        $this->assertStringContainsString('full_name', $identitasTemplate->streamedContent());
+        $identitasTemplate->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $identitasTemplate->headers->get('Content-Disposition'));
+        $identitasTemplateXml = $this->readXlsxWorksheetXml((string) $identitasTemplate->getContent());
+        $this->assertStringContainsString('Nama Lengkap', $identitasTemplateXml);
 
-        // Staff Admin can also import Identity CSV (with semicolon delimiter to mirror Excel ID locale, creating 1 & updating 1)
-        $identityCsvContent = implode("\n", [
-            'full_name;cover_name;birth_place;birth_date;gender;prodi;tingkat;email',
-            'Taruna Eksport;Bayangan Timur;Bandung;2004-06-15;Laki-laki;Agen;Madya;taruna.update@caji.ac.id',
-            'Sari Puspita;Melati Putih;Surabaya;2005-08-20;Perempuan;Analis;Muda;sari@caji.ac.id',
-        ]);
-        $identityFile = UploadedFile::fake()->createWithContent('identitas.csv', $identityCsvContent);
+        // Reject CSV upload cleanly when Excel (.xlsx) is required
+        $rejectedCsv = UploadedFile::fake()->createWithContent('identitas.csv', "full_name,gender\nDummy,Laki-laki");
+        $this->actingAs($staff)
+            ->post(route('bk.identitas.import'), ['import_file' => $rejectedCsv])
+            ->assertSessionHasErrors('import_file');
+
+        // Staff Admin imports Identity Excel (.xlsx) workbook (creating 1 & updating 1, including Excel date serial)
+        $excelService = app(\App\Services\ExcelExportService::class);
+        $identityXlsxBytes = $excelService->buildXlsx(
+            'Data Identitas',
+            ['Nama Lengkap', 'Nama Cover', 'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Prodi', 'Tingkat', 'Email'],
+            [
+                ['Taruna Eksport', 'Bayangan Timur', 'Bandung', 38153, 'Laki-laki', 'Agen', 'Madya', 'taruna.update@caji.ac.id'],
+                ['Sari Puspita', 'Melati Putih', 'Surabaya', '2005-08-20', 'Perempuan', 'Analis', 'Muda', 'sari@caji.ac.id'],
+            ]
+        );
+        $identityFile = UploadedFile::fake()->createWithContent('identitas.xlsx', $identityXlsxBytes);
 
         $this->actingAs($staff)
             ->post(route('bk.identitas.import'), ['import_file' => $identityFile])
@@ -1884,27 +1952,92 @@ class CounselingRecordTest extends TestCase
             'prodi' => 'Analis',
         ]);
 
-        // Export Case CSV & Template (Psikolog/Konselor & Super Admin)
+        // Export Case Excel (.xlsx) & Template (.xlsx) (Psikolog/Konselor & Super Admin)
         $caseExport = $this->actingAs($psikologi)->get(route('bk.export'));
         $caseExport->assertOk();
-        $caseCsv = $caseExport->streamedContent();
-        $this->assertStringContainsString('case_code,student_name', $caseCsv);
-        $this->assertStringContainsString($existingRecord->case_code, $caseCsv);
+        $caseExport->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $caseExport->headers->get('Content-Disposition'));
+        $caseSheetXml = $this->readXlsxWorksheetXml((string) $caseExport->getContent());
+        $this->assertStringContainsString('Kode Kasus', $caseSheetXml);
+        $this->assertStringContainsString($existingRecord->case_code, $caseSheetXml);
 
         $caseTemplate = $this->actingAs($psikologi)->get(route('bk.template'));
         $caseTemplate->assertOk();
-        $this->assertStringContainsString('counseling_summary', $caseTemplate->streamedContent());
+        $caseTemplate->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $caseTemplate->headers->get('Content-Disposition'));
+        $caseTemplateXml = $this->readXlsxWorksheetXml((string) $caseTemplate->getContent());
+        $this->assertStringContainsString('Rangkuman Konseling', $caseTemplateXml);
 
-        // Import Case CSV by Psikolog/Konselor (updating existing by case_code + creating 1 linked to Sari Puspita)
+        // Import Case Excel (.xlsx) by Psikolog/Konselor (updating existing by case_code + creating 1 linked to Sari Puspita)
         $akademikCat = CaseCategory::Akademik->value;
         $resolvedStatus = CaseStatus::Resolved->value;
         $monitoringStatus = CaseStatus::Monitoring->value;
-        $caseCsvContent = implode("\n", [
-            'case_code,student_name,student_id_number,homeroom_teacher,student_class,student_grade,gender,case_category,case_title,problem_description,counseling_result,severity,handling_action,follow_up,status,counseling_date,counseling_summary,counselor_name',
-            "{$existingRecord->case_code},Taruna Eksport,Bayangan Timur,Taruna,Agen,Madya,L,\"{$akademikCat}\",Masalah Fokus Diperbarui,Deskripsi diperbarui,Hasil diperbarui,Berat,Pendampingan lanjutan,Evaluasi pekan depan,\"{$resolvedStatus}\",2026-11-28,Rangkuman diperbarui,\"{$counselorName}\"",
-            ",Sari Puspita,Melati Putih,Taruna,Analis,Muda,P,\"{$akademikCat}\",Adaptasi Jadwal Kuliah,Kesulitan manajemen waktu,Sesi konseling awal,Sedang,Latihan jadwal harian,Cek 2 minggu lagi,\"{$monitoringStatus}\",2026-11-29,Klien kooperatif dan berkomitmen menjalankan jadwal,\"{$counselorName}\"",
-        ]);
-        $caseFile = UploadedFile::fake()->createWithContent('kasus.csv', $caseCsvContent);
+        $caseXlsxBytes = $excelService->buildXlsx(
+            'Rekap Data Kasus',
+            [
+                'Kode Kasus',
+                'Nama Lengkap',
+                'NIT',
+                'Jabatan',
+                'Prodi',
+                'Tingkat',
+                'L/P',
+                'Kategori Case',
+                'Judul Masalah',
+                'Deskripsi Masalah',
+                'Hasil Konseling',
+                'Urgensi',
+                'Penanganan',
+                'Rencana',
+                'Status',
+                'Tanggal Konseling',
+                'Rangkuman Konseling',
+                'Psikolog',
+            ],
+            [
+                [
+                    $existingRecord->case_code,
+                    'Taruna Eksport',
+                    'Bayangan Timur',
+                    'Taruna',
+                    'Agen',
+                    'Madya',
+                    'L',
+                    $akademikCat,
+                    'Masalah Fokus Diperbarui',
+                    'Deskripsi diperbarui',
+                    'Hasil diperbarui',
+                    'Berat',
+                    'Pendampingan lanjutan',
+                    'Evaluasi pekan depan',
+                    $resolvedStatus,
+                    '2026-11-28',
+                    'Rangkuman diperbarui',
+                    $counselorName,
+                ],
+                [
+                    '',
+                    'Sari Puspita',
+                    'Melati Putih',
+                    'Taruna',
+                    'Analis',
+                    'Muda',
+                    'P',
+                    $akademikCat,
+                    'Adaptasi Jadwal Kuliah',
+                    'Kesulitan manajemen waktu',
+                    'Sesi konseling awal',
+                    'Sedang',
+                    'Latihan jadwal harian',
+                    'Cek 2 minggu lagi',
+                    $monitoringStatus,
+                    '2026-11-29',
+                    'Klien kooperatif dan berkomitmen menjalankan jadwal',
+                    $counselorName,
+                ],
+            ]
+        );
+        $caseFile = UploadedFile::fake()->createWithContent('kasus.xlsx', $caseXlsxBytes);
 
         $this->actingAs($psikologi)
             ->post(route('bk.import'), ['import_file' => $caseFile])
@@ -2074,5 +2207,440 @@ class CounselingRecordTest extends TestCase
         ]);
         $locked->assertSessionHasErrors('nip');
         $this->assertGuest();
+    }
+
+    public function test_local_demo_environment_autofills_super_admin_on_login_page(): void
+    {
+        $originalEnv = $this->app['env'];
+
+        try {
+            $this->app['env'] = 'local';
+
+            $this->get(route('login'))
+                ->assertOk()
+                ->assertSee('value="198001012005011001"', false)
+                ->assertSee('value="password"', false)
+                ->assertSee('id="btn-autofill-super-admin"', false);
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+    }
+
+    public function test_identity_read_only_print_preview_and_pdf_download(): void
+    {
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        $identity = Identity::factory()->create([
+            'full_name' => 'Taruna Bagas Pratama',
+            'cover_name' => 'Samaran Elang',
+            'birth_place' => 'Semarang',
+            'birth_date' => '2004-05-12',
+            'gender' => 'Laki-laki',
+            'religion' => 'Islam',
+            'ethnicity' => 'Jawa',
+            'address' => 'Jl. Merpati No. 18, Bogor',
+            'whatsapp_number' => '081234567890',
+            'email' => 'bagas.pratama@example.ac.id',
+            'prodi' => 'Agen Intelijen',
+            'tingkat' => 'Taruna Tingkat III',
+            'child_order' => 2,
+            'total_siblings' => 4,
+            'educations' => [
+                ['level' => 'SD', 'institution' => 'SDN Harapan 01', 'entry_year' => '2010', 'graduation_year' => '2016'],
+                ['level' => 'SMP', 'institution' => 'SMPN Cendekia 02', 'entry_year' => '2016', 'graduation_year' => '2019'],
+                ['level' => 'SMA', 'institution' => 'SMAN Nusantara 03', 'entry_year' => '2019', 'graduation_year' => '2022'],
+            ],
+            'father_name' => 'Hendra Wijaya',
+            'father_age' => 52,
+            'father_education' => 'S1 Hukum',
+            'father_religion' => 'Islam',
+            'father_ethnicity' => 'Jawa',
+            'father_occupation' => 'ASN',
+            'father_marriage_order' => 1,
+            'father_address' => 'Semarang',
+            'mother_name' => 'Siti Aminah',
+            'mother_age' => 49,
+            'mother_education' => 'D3 Kebidanan',
+            'mother_religion' => 'Islam',
+            'mother_ethnicity' => 'Jawa',
+            'mother_occupation' => 'Bidan',
+            'mother_marriage_order' => 1,
+            'mother_address' => 'Semarang',
+            'health_history' => [
+                'chronic_illness' => ['answer' => 'Ya', 'notes' => 'Asma bronkial ringan'],
+                'hospitalized_or_surgery' => ['answer' => 'Tidak', 'notes' => ''],
+                'allergy' => ['answer' => 'Tidak', 'notes' => ''],
+                'routine_medication' => ['answer' => 'Tidak', 'notes' => ''],
+                'psychologist_visit' => ['answer' => 'Tidak', 'notes' => ''],
+                'severe_trauma' => ['answer' => 'Tidak', 'notes' => ''],
+                'severe_problem' => ['answer' => 'Tidak', 'notes' => ''],
+                'family_mental_disorder' => ['answer' => 'Tidak', 'notes' => ''],
+            ],
+        ]);
+
+        CounselingRecord::factory()->create([
+            'identity_id' => $identity->id,
+            'student_name' => $identity->full_name,
+            'student_id_number' => 'NIT-2026-009',
+            'homeroom_teacher' => $identity->prodi,
+        ]);
+
+        // Directory page exposes direct Cetak trigger + PDF download, without any Pratinjau Cetak route/button
+        $this->actingAs($staff)
+            ->get(route('bk.identitas'))
+            ->assertOk()
+            ->assertDontSee('Pratinjau Cetak')
+            ->assertSee("cetakIdentitasDirektori({$identity->id})", false)
+            ->assertSee("identity-sheet-tpl-{$identity->id}", false)
+            ->assertSee('FORM RIWAYAT HIDUP')
+            ->assertSee(route('bk.identitas.download', $identity), false)
+            ->assertDontSee('contenteditable', false);
+
+        // Detail page exposes direct Cetak (window.print) + embedded .print-only sheet + PDF download, without Pratinjau Cetak
+        $this->actingAs($staff)
+            ->get(route('bk.identitas.show', $identity))
+            ->assertOk()
+            ->assertDontSee('Pratinjau Cetak')
+            ->assertSee('id="btn-cetak-identitas"', false)
+            ->assertSee('onclick="window.print()"', false)
+            ->assertSee('FORM RIWAYAT HIDUP')
+            ->assertSee('INFORMASI PRIBADI TARUNA')
+            ->assertSee('DATA DIRI')
+            ->assertSee('Taruna Bagas Pratama')
+            ->assertSee('NIT-2026-009')
+            ->assertSee('Saya adalah anak ke 2 dari 4 bersaudara.')
+            ->assertSee('RIWAYAT PENDIDIKAN')
+            ->assertSee('SDN Harapan 01')
+            ->assertSee('IDENTITAS KELUARGA')
+            ->assertSee('Hendra Wijaya')
+            ->assertSee('RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS')
+            ->assertSee('Asma bronkial ringan')
+            ->assertSee('Beri tanda centang')
+            ->assertSee(route('bk.identitas.download', $identity), false)
+            ->assertDontSee('contenteditable', false);
+
+        // Removed print preview endpoint no longer exists
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('bk.identitas.print'));
+
+        // PDF Download endpoint
+        $pdfResponse = $this->actingAs($psikologi)
+            ->get(route('bk.identitas.download', $identity));
+        $pdfResponse->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('Content-Type'));
+        $this->assertStringContainsString('.pdf', (string) $pdfResponse->headers->get('Content-Disposition'));
+
+        $pdfBinary = $pdfResponse->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', (string) $pdfBinary);
+        $this->assertStringContainsString('/MediaBox [0 0 595.28 841.89]', (string) $pdfBinary);
+        $this->assertStringContainsString('FORM RIWAYAT HIDUP', (string) $pdfBinary);
+        $this->assertStringContainsString('Taruna Bagas Pratama', (string) $pdfBinary);
+        $this->assertStringContainsString('NIT-2026-009', (string) $pdfBinary);
+        $this->assertStringContainsString('Asma bronkial ringan', (string) $pdfBinary);
+
+        // Role 'atasan' is forbidden from identity download
+        $this->actingAs($atasan)
+            ->get(route('bk.identitas.download', $identity))
+            ->assertForbidden();
+    }
+
+    public function test_catat_jadwal_accessible_by_super_admin_psikologi_and_staff_with_valid_rooms_and_psychologists(): void
+    {
+        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin->value]);
+        $psikologi = User::factory()->create(['role' => UserRole::Psikologi->value]);
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        $psychologists = PsychologistItem::allResolved();
+        $firstPsychologist = $psychologists->first()->name;
+        $secondPsychologist = $psychologists->last()->name;
+
+        // Super Admin, Psikolog, and Staff Admin see Catat Jadwal sidebar link, phone field & room/psychologist options
+        foreach ([$superAdmin, $psikologi, $staff] as $authorizedUser) {
+            $this->actingAs($authorizedUser)
+                ->get(route('schedules.index'))
+                ->assertOk()
+                ->assertSee('Catat Jadwal')
+                ->assertSee('Nomor Telepon')
+                ->assertSee(CounselingSchedule::ROOM_1)
+                ->assertSee(CounselingSchedule::ROOM_2)
+                ->assertSee($firstPsychologist)
+                ->assertSee($secondPsychologist);
+        }
+
+        // Atasan is forbidden from accessing /jadwal routes and does not see sidebar link
+        $this->actingAs($atasan)
+            ->get(route('bk.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Catat Jadwal');
+
+        $this->actingAs($atasan)
+            ->get(route('schedules.index'))
+            ->assertForbidden();
+
+        // Staff Admin records a schedule in Ruang Konseling 1
+        $this->actingAs($staff)
+            ->post(route('schedules.store'), [
+                'name' => 'Taruna Dimas Arya',
+                'phone_number' => '081234567890',
+                'schedule_date' => '2026-12-08',
+                'schedule_time' => '09:30',
+                'location' => CounselingSchedule::ROOM_1,
+                'counselor_name' => $firstPsychologist,
+            ])
+            ->assertRedirect(route('schedules.index'));
+
+        $this->assertDatabaseHas('counseling_schedules', [
+            'name' => 'Taruna Dimas Arya',
+            'phone_number' => '081234567890',
+            'schedule_time' => '09:30',
+            'location' => CounselingSchedule::ROOM_1,
+            'counselor_name' => $firstPsychologist,
+            'created_by' => $staff->id,
+        ]);
+
+        // Schedule list renders recorded phone number
+        $this->actingAs($staff)
+            ->get(route('schedules.index'))
+            ->assertOk()
+            ->assertSee('081234567890');
+
+        // Reject missing phone_number, invalid counseling room, and unregistered counselor
+        $this->actingAs($psikologi)
+            ->post(route('schedules.store'), [
+                'name' => 'Taruna Uji Validasi',
+                'phone_number' => '',
+                'schedule_date' => '2026-12-08',
+                'schedule_time' => '10:00',
+                'location' => 'Ruang Sembarang',
+                'counselor_name' => 'Psikolog Tidak Terdaftar',
+            ])
+            ->assertSessionHasErrors(['phone_number', 'location', 'counselor_name']);
+
+        // Super Admin & Psikolog can edit/update phone_number, room & psychologist
+        $schedule = CounselingSchedule::where('name', 'Taruna Dimas Arya')->firstOrFail();
+
+        $this->actingAs($superAdmin)
+            ->get(route('schedules.edit', $schedule))
+            ->assertOk()
+            ->assertSee('Edit Jadwal Konseling')
+            ->assertSee('Taruna Dimas Arya')
+            ->assertSee('081234567890');
+
+        $this->actingAs($psikologi)
+            ->put(route('schedules.update', $schedule), [
+                'name' => 'Taruna Dimas Arya Putra',
+                'phone_number' => '089876543210',
+                'schedule_date' => '2026-12-09',
+                'schedule_time' => '14:00',
+                'location' => CounselingSchedule::ROOM_2,
+                'counselor_name' => $secondPsychologist,
+            ])
+            ->assertRedirect(route('schedules.index'));
+
+        $this->assertDatabaseHas('counseling_schedules', [
+            'id' => $schedule->id,
+            'name' => 'Taruna Dimas Arya Putra',
+            'phone_number' => '089876543210',
+            'schedule_time' => '14:00',
+            'location' => CounselingSchedule::ROOM_2,
+            'counselor_name' => $secondPsychologist,
+        ]);
+
+        // Super Admin can delete a schedule; Atasan is forbidden from deleting
+        $this->actingAs($atasan)
+            ->delete(route('schedules.destroy', $schedule))
+            ->assertForbidden();
+
+        $this->actingAs($superAdmin)
+            ->delete(route('schedules.destroy', $schedule))
+            ->assertRedirect(route('schedules.index'));
+
+        $this->assertDatabaseMissing('counseling_schedules', ['id' => $schedule->id]);
+    }
+
+    public function test_whatsapp_schedule_reminder_formatting_scheduler_and_gateway_delivery(): void
+    {
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        $schedule = CounselingSchedule::create([
+            'name' => 'saripeh',
+            'phone_number' => '085121393223',
+            'schedule_date' => '2026-12-08',
+            'schedule_time' => '16:35',
+            'location' => CounselingSchedule::ROOM_1,
+            'counselor_name' => 'Bella Kissela, M.Psi., Psikolog.',
+            'created_by' => $staff->id,
+        ]);
+
+        // Phone normalization and 60-minute end-time range
+        $this->assertSame('6285121393223', CounselingSchedule::normalizeWhatsappNumber($schedule->phone_number));
+        $this->assertSame('16:35 - 17:35', $schedule->formattedTimeRange());
+
+        $service = app(WhatsAppService::class);
+        $message = $service->buildReminderMessage($schedule);
+
+        $expectedMessage = implode("\n", [
+            'Selamat pagi, saripeh.',
+            '',
+            'Menginformasikan bahwa jadwal sesi konseling kamu telah ditetapkan dengan detail berikut:',
+            '',
+            '• Hari/Tanggal: Selasa, 08 Desember 2026',
+            '• Waktu: 16:35 - 17:35 WIB',
+            '• Tempat: Ruang Konseling 1 Bimbingan Konseling',
+            '• Konselor: Bella Kissela, M.Psi., Psikolog.',
+            '',
+            '*Catatan:*',
+            'Wajib lapor kepada Piket Pawas yang bertugas bahwa akan ke Bimbingan Konseling. Silahkan hadir 5–10 menit sebelum jadwal dimulai.',
+            '',
+            'Terima kasih.',
+        ]);
+
+        $this->assertSame($expectedMessage, $message);
+        $this->assertStringStartsWith('https://wa.me/6285121393223?text=', $service->buildClickToChatUrl($schedule));
+
+        // When WHATSAPP_API_TOKEN is empty, manual trigger records failure & exposes wa.me fallback link
+        config([
+            'services.whatsapp.driver' => 'fonnte',
+            'services.whatsapp.endpoint' => 'https://api.fonnte.com/send',
+            'services.whatsapp.token' => '',
+            'services.whatsapp.sender' => '085710044423',
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('schedules.send-whatsapp', $schedule))
+            ->assertRedirect(route('schedules.index'))
+            ->assertSessionHas('error')
+            ->assertSessionHas('whatsapp_fallback_url');
+
+        $this->assertSame('failed', $schedule->fresh()->whatsapp_status);
+
+        // Atasan is forbidden from triggering WhatsApp send
+        $this->actingAs($atasan)
+            ->post(route('schedules.send-whatsapp', $schedule))
+            ->assertForbidden();
+
+        // With gateway token configured, scheduled daily 08:00 command sends exact payload
+        config([
+            'services.whatsapp.token' => 'test-fonnte-token-085710044423',
+        ]);
+
+        Http::fake([
+            'https://api.fonnte.com/send' => Http::response(['status' => true, 'id' => ['msg-1']], 200),
+        ]);
+
+        Carbon::setTestNow(Carbon::create(2026, 12, 8, 8, 0, 0, 'Asia/Jakarta'));
+        try {
+            $exitCode = Artisan::call('schedules:send-reminders');
+            $this->assertSame(0, $exitCode);
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        Http::assertSent(function ($request) use ($expectedMessage): bool {
+            return $request->url() === 'https://api.fonnte.com/send'
+                && $request->header('Authorization') === ['test-fonnte-token-085710044423']
+                && $request['target'] === '6285121393223'
+                && $request['message'] === $expectedMessage;
+        });
+
+        $schedule->refresh();
+        $this->assertSame('sent', $schedule->whatsapp_status);
+        $this->assertNotNull($schedule->whatsapp_sent_at);
+        $this->assertNull($schedule->whatsapp_error);
+
+        // Re-running command or clicking Kirim WA again does not duplicate 1x reminder
+        Http::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 8, 8, 5, 0, 'Asia/Jakarta'));
+        try {
+            Artisan::call('schedules:send-reminders');
+            Artisan::call('schedules:send-reminders', ['--schedule' => $schedule->id]);
+        } finally {
+            Carbon::setTestNow();
+        }
+        Http::assertNothingSent();
+
+        $this->actingAs($staff)
+            ->post(route('schedules.send-whatsapp', $schedule))
+            ->assertRedirect(route('schedules.index'))
+            ->assertSessionHas('error');
+        Http::assertNothingSent();
+
+        // Once sent 1x, index shows Terkirim (1x) / Sudah 1x and hides Kirim WA
+        $this->actingAs($staff)
+            ->get(route('schedules.index'))
+            ->assertOk()
+            ->assertSee('Terkirim (1x)')
+            ->assertSee('Sudah 1x')
+            ->assertDontSee('Kirim WA');
+    }
+
+    public function test_local_baileys_whatsapp_gateway_qr_status_send_and_logout(): void
+    {
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+        $atasan = User::factory()->create(['role' => UserRole::Atasan->value]);
+
+        // Local Baileys QR driver works without API token & exposes status + logout endpoints
+        config([
+            'services.whatsapp.driver' => 'local',
+            'services.whatsapp.endpoint' => 'http://127.0.0.1:3001',
+            'services.whatsapp.token' => '',
+            'services.whatsapp.sender' => '085710044423',
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:3001/status' => Http::response([
+                'status' => 'qr',
+                'connected' => false,
+                'qrDataUrl' => 'data:image/png;base64,iVBORw0KGgo=',
+                'phone' => null,
+                'name' => null,
+                'expectedSenderDisplay' => '085710044423',
+                'senderMismatch' => false,
+                'lastError' => null,
+            ], 200),
+            'http://127.0.0.1:3001/send' => Http::response([
+                'status' => true,
+                'id' => 'local-msg-1',
+            ], 200),
+            'http://127.0.0.1:3001/logout' => Http::response([
+                'status' => true,
+            ], 200),
+        ]);
+
+        $this->actingAs($staff)
+            ->getJson(route('schedules.whatsapp.status'))
+            ->assertOk()
+            ->assertJsonPath('reachable', true)
+            ->assertJsonPath('status', 'qr')
+            ->assertJsonPath('qrDataUrl', 'data:image/png;base64,iVBORw0KGgo=');
+
+        $this->actingAs($atasan)
+            ->getJson(route('schedules.whatsapp.status'))
+            ->assertForbidden();
+
+        $secondSchedule = CounselingSchedule::create([
+            'name' => 'Taruna Uji QR Lokal',
+            'phone_number' => '085121393223',
+            'schedule_date' => '2026-12-08',
+            'schedule_time' => '10:00',
+            'location' => CounselingSchedule::ROOM_2,
+            'counselor_name' => 'Revina Mariska, M.Psi., Psikolog.',
+            'created_by' => $staff->id,
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('schedules.send-whatsapp', $secondSchedule))
+            ->assertRedirect(route('schedules.index'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('sent', $secondSchedule->fresh()->whatsapp_status);
+
+        $this->actingAs($staff)
+            ->post(route('schedules.whatsapp.logout'))
+            ->assertRedirect(route('schedules.index'))
+            ->assertSessionHas('success');
     }
 }

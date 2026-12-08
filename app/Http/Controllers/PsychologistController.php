@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CounselingRecord;
+use App\Models\CounselingSchedule;
 use App\Models\PsychologistItem;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -108,6 +109,7 @@ class PsychologistController extends Controller
         if ($oldName !== $validated['name']) {
             CounselingRecord::where('counselor_name', $oldName)->update(['counselor_name' => $validated['name']]);
             CounselingRecord::where('assistant_psychologist_name', $oldName)->update(['assistant_psychologist_name' => $validated['name']]);
+            CounselingSchedule::where('counselor_name', $oldName)->update(['counselor_name' => $validated['name']]);
         }
 
         return redirect()
@@ -121,12 +123,13 @@ class PsychologistController extends Controller
     public function destroy(PsychologistItem $psychologistItem): RedirectResponse
     {
         $usageCount = CounselingRecord::where('counselor_name', $psychologistItem->name)->count()
-            + CounselingRecord::where('assistant_psychologist_name', $psychologistItem->name)->count();
+            + CounselingRecord::where('assistant_psychologist_name', $psychologistItem->name)->count()
+            + CounselingSchedule::where('counselor_name', $psychologistItem->name)->count();
 
         if ($usageCount > 0) {
             return redirect()
                 ->route('psychologists.index')
-                ->with('error', "Psikolog \"{$psychologistItem->name}\" tidak dapat dihapus karena tercatat pada {$usageCount} data konseling.");
+                ->with('error', "Psikolog \"{$psychologistItem->name}\" tidak dapat dihapus karena tercatat pada {$usageCount} data konseling/jadwal.");
         }
 
         if (PsychologistItem::count() <= 1) {

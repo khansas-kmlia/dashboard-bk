@@ -19,7 +19,7 @@
 <body class="relative min-h-full font-sans text-slate-800 antialiased flex items-center justify-center p-4 sm:p-6 selection:bg-sky-500 selection:text-white">
     <!-- Full-Viewport Translucent Building Background -->
     <div class="fixed inset-0 z-0 overflow-hidden bg-slate-950">
-        <img src="{{ asset('images/login-building-bg.jpg') }}"
+        <img src="{{ asset('images/login-building-bg.jpg') }}?v={{ @filemtime(public_path('images/login-building-bg.jpg')) ?: 1 }}"
              alt=""
              aria-hidden="true"
              class="h-full w-full object-cover object-center opacity-55 scale-[1.01]">
@@ -42,6 +42,15 @@
         </div>
 
         <!-- Minimal Login Card: NIP, Password, LOGIN -->
+        @php
+            $showSuperAdminDemoAutofill = app()->environment('local');
+            $demoSuperAdminNip = '198001012005011001';
+            $demoSuperAdminPassword = 'password';
+            $prefilledNip = old('nip', $showSuperAdminDemoAutofill ? $demoSuperAdminNip : '');
+            $prefilledPassword = ($showSuperAdminDemoAutofill && (! old('nip') || old('nip') === $demoSuperAdminNip))
+                ? $demoSuperAdminPassword
+                : '';
+        @endphp
         <div class="w-full max-w-[410px] bg-white/95 backdrop-blur-md rounded-2xl shadow-[0_25px_65px_-15px_rgba(2,6,23,0.75)] ring-1 ring-white/25 overflow-hidden">
             <div class="h-1 w-full bg-gradient-to-r from-sky-800 via-sky-500 to-blue-700"></div>
 
@@ -77,7 +86,7 @@
                                    required
                                    autofocus
                                    autocomplete="username"
-                                   value="{{ old('nip') }}"
+                                   value="{{ $prefilledNip }}"
                                    placeholder="Masukkan NIP"
                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 py-2.5 text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:bg-white focus:border-sky-600 focus:outline-none focus:ring-4 focus:ring-sky-600/10 transition">
                         </div>
@@ -95,6 +104,7 @@
                                    name="password"
                                    id="password"
                                    required
+                                   value="{{ $prefilledPassword }}"
                                    autocomplete="current-password"
                                    placeholder="Masukkan password"
                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-11 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-sky-600 focus:outline-none focus:ring-4 focus:ring-sky-600/10 transition">
@@ -113,11 +123,20 @@
                         </div>
                     </div>
 
-                    <div class="pt-2">
+                    <div class="pt-2 space-y-2.5">
                         <button type="submit"
                                 class="w-full inline-flex items-center justify-center rounded-xl bg-sky-700 px-5 py-2.5 text-sm font-bold tracking-wider uppercase text-white shadow-lg shadow-sky-900/25 hover:bg-sky-600 active:bg-sky-800 transition-colors cursor-pointer">
                             LOGIN
                         </button>
+
+                        @if ($showSuperAdminDemoAutofill)
+                            <button type="button"
+                                    id="btn-autofill-super-admin"
+                                    class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors cursor-pointer">
+                                <span>Auto-fill Demo Super Admin</span>
+                                <span class="font-mono text-[11px] text-sky-700">({{ $demoSuperAdminNip }})</span>
+                            </button>
+                        @endif
                     </div>
                 </form>
             </div>
@@ -140,6 +159,18 @@
             iconEye.classList.toggle('hidden', isHidden);
             iconEyeOff.classList.toggle('hidden', !isHidden);
         });
+        @if ($showSuperAdminDemoAutofill)
+
+        const nipInput = document.getElementById('nip');
+        const autofillSuperAdminBtn = document.getElementById('btn-autofill-super-admin');
+
+        if (autofillSuperAdminBtn && nipInput && passwordInput) {
+            autofillSuperAdminBtn.addEventListener('click', function () {
+                nipInput.value = '{{ $demoSuperAdminNip }}';
+                passwordInput.value = '{{ $demoSuperAdminPassword }}';
+            });
+        }
+        @endif
     </script>
 </body>
 </html>

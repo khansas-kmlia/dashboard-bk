@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CounselingRecord;
+use App\Models\Identity;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use ZipArchive;
@@ -1510,6 +1511,415 @@ class OfficialDocumentExporter
         return $lines === [] ? [''] : $lines;
     }
 
+    /**
+     * Build a binary PDF document containing the official "Form Riwayat Hidup /
+     * Informasi Pribadi Taruna" for a recorded identity.
+     */
+    public function buildIdentityPdf(Identity $identity, ?string $nit = null): string
+    {
+        $pageWidth = 595.28;
+        $pageHeight = 841.89;
+        $marginX = 42.0;
+        $contentWidth = $pageWidth - ($marginX * 2.0);
+        $topY = 796.0;
+        $bottomLimit = 40.0;
+
+        $fontSize = 9.0;
+        $lineHeight = 11.2;
+        $cellPadX = 5.0;
+        $cellPadY = 3.5;
+
+        $pages = [''];
+        $pageIndex = 0;
+        $y = $topY;
+
+        $append = function (string $cmd) use (&$pages, &$pageIndex): void {
+            $pages[$pageIndex] .= $cmd . "\n";
+        };
+
+        $newPage = function () use (&$pages, &$pageIndex, &$y, $topY): void {
+            $pages[] = '';
+            $pageIndex++;
+            $y = $topY;
+        };
+
+        $ensureSpace = function (float $needed) use (&$y, $bottomLimit, $newPage): void {
+            if (($y - $needed) < $bottomLimit) {
+                $newPage();
+            }
+        };
+
+        $drawRect = function (float $x, float $top, float $w, float $h, ?float $fillGray = null) use ($append): void {
+            $bottom = $top - $h;
+            if ($fillGray !== null) {
+                $append(sprintf('q %.2F %.2F %.2F rg %.2F %.2F %.2F %.2F re f Q', $fillGray, $fillGray, $fillGray, $x, $bottom, $w, $h));
+            }
+            $append(sprintf('q 0.00 0.00 0.00 RG 0.60 w %.2F %.2F %.2F %.2F re S Q', $x, $bottom, $w, $h));
+        };
+
+        $drawCheckmark = function (float $cx, float $cy, float $scale = 1.0) use ($append): void {
+            $x1 = $cx - (3.6 * $scale);
+            $y1 = $cy + (0.4 * $scale);
+            $x2 = $cx - (1.0 * $scale);
+            $y2 = $cy - (2.8 * $scale);
+            $x3 = $cx + (4.2 * $scale);
+            $y3 = $cy + (3.8 * $scale);
+            $strokeW = 1.15 * $scale;
+            $append(sprintf(
+                'q 0.05 0.05 0.05 RG %.2F w 1 J 1 j %.2F %.2F m %.2F %.2F l %.2F %.2F l S Q',
+                $strokeW,
+                $x1,
+                $y1,
+                $x2,
+                $y2,
+                $x3,
+                $y3
+            ));
+        };
+
+        $drawTableRow = function (array $cells, float $rowHeight, ?float $fillGray = null) use ($append, $drawRect, $drawCheckmark, &$y, $fontSize, $lineHeight, $cellPadX, $cellPadY): void {
+            foreach ($cells as $cell) {
+                $x = (float) $cell['x'];
+                $w = (float) $cell['w'];
+                $drawRect($x, $y, $w, $rowHeight, $fillGray);
+
+                if (! empty($cell['checkmark'])) {
+                    $drawCheckmark($x + ($w / 2.0), $y - ($rowHeight / 2.0));
+                    continue;
+                }
+
+                $lines = $cell['lines'] ?? [];
+                $bold = (bool) ($cell['bold'] ?? false);
+                $align = (string) ($cell['align'] ?? 'left');
+                $cellFontSize = (float) ($cell['fontSize'] ?? $fontSize);
+
+                if ($lines === []) {
+                    continue;
+                }
+
+                $totalTextHeight = count($lines) * $lineHeight;
+                $startBaselineY = count($lines) === 1 && ($cell['valign'] ?? 'top') === 'middle'
+                    ? $y - ($rowHeight / 2.0) - ($cellFontSize * 0.32)
+                    : $y - $cellPadY - $cellFontSize + 1.0;
+
+                foreach ($lines as $idx => $line) {
+                    if ($line === '') {
+                        continue;
+                    }
+                    $ly = $startBaselineY - ($idx * $lineHeight);
+                    if ($align === 'center') {
+                        $append($this->pdfCenteredText($line, $x, $w, $ly, $cellFontSize, $bold));
+                    } else {
+                        $append($this->pdfText($line, $x + $cellPadX, $ly, $cellFontSize, $bold));
+                    }
+                }
+            }
+
+            $y -= $rowHeight;
+        };
+
+        $computeRowHeight = function (array $cellDefs, float $minHeight = 16.5) use ($fontSize, $lineHeight, $cellPadX, $cellPadY): array {
+            $maxLines = 1;
+            foreach ($cellDefs as &$cell) {
+                if (! empty($cell['checkmark'])) {
+                    $cell['lines'] = [];
+                    continue;
+                }
+                $w = (float) $cell['w'] - ($cellPadX * 2.0);
+                $text = (string) ($cell['text'] ?? '');
+                $bold = (bool) ($cell['bold'] ?? false);
+                $cellFontSize = (float) ($cell['fontSize'] ?? $fontSize);
+                $lines = $this->wrapTextToWidth($text, max(10.0, $w), $cellFontSize, $bold);
+                $cell['lines'] = $lines;
+                $maxLines = max($maxLines, count($lines));
+            }
+            unset($cell);
+
+            $height = max($minHeight, ($maxLines * $lineHeight) + ($cellPadY * 2.0) - 1.5);
+
+            return [$cellDefs, $height];
+        };
+
+        // Centered Title Header
+        $append($this->pdfCenteredText('FORM RIWAYAT HIDUP', $marginX, $contentWidth, $y, 11.5, true));
+        $y -= 14.0;
+        $append($this->pdfCenteredText('INFORMASI PRIBADI TARUNA', $marginX, $contentWidth, $y, 11.5, true));
+        $y -= 14.0;
+
+        // Birth Place & Date
+        $birthParts = array_filter([
+            trim((string) ($identity->birth_place ?? '')),
+            $identity->birth_date?->format('d M Y'),
+        ], fn (?string $part): bool => $part !== null && $part !== '');
+        $birthDisplay = $birthParts !== [] ? implode(', ', $birthParts) : '-';
+
+        $orDash = static function (?string $value): string {
+            $trimmed = trim((string) $value);
+
+            return $trimmed !== '' ? $trimmed : '-';
+        };
+
+        // Section 1: DATA DIRI
+        [$bannerCells, $bannerH] = $computeRowHeight([[
+            'x' => $marginX,
+            'w' => $contentWidth,
+            'text' => 'DATA DIRI',
+            'bold' => true,
+            'align' => 'center',
+            'valign' => 'middle',
+            'fontSize' => 9.5,
+        ]], 17.5);
+        $ensureSpace($bannerH);
+        $drawTableRow($bannerCells, $bannerH, 0.90);
+
+        $c1W = 108.0;
+        $c2W = 148.0;
+        $c3W = 76.0;
+        $c4W = $contentWidth - $c1W - $c2W - $c3W;
+
+        $dataDiriRows = [
+            ['1.  Nama Lengkap', $orDash($identity->full_name), '7.  Alamat', $orDash($identity->address)],
+            ['2.  Nama Cover', $orDash($identity->cover_name), '8.  Nomor WA', $orDash($identity->whatsapp_number)],
+            ['3.  Tempat, Tgl. Lahir', $birthDisplay, '9.  E-mail', $orDash($identity->email)],
+            ['4.  Jenis Kelamin', $orDash($identity->gender), '10. Prodi', $orDash($identity->prodi)],
+            ['5.  Agama', $orDash($identity->religion), '11. Tingkat', $orDash($identity->tingkat)],
+            ['6.  Suku Bangsa', $orDash($identity->ethnicity), '12. NIT', $orDash($nit)],
+        ];
+
+        foreach ($dataDiriRows as $row) {
+            [$cells, $h] = $computeRowHeight([
+                ['x' => $marginX, 'w' => $c1W, 'text' => $row[0], 'valign' => 'middle'],
+                ['x' => $marginX + $c1W, 'w' => $c2W, 'text' => $row[1], 'valign' => 'middle'],
+                ['x' => $marginX + $c1W + $c2W, 'w' => $c3W, 'text' => $row[2], 'valign' => 'middle'],
+                ['x' => $marginX + $c1W + $c2W + $c3W, 'w' => $c4W, 'text' => $row[3], 'valign' => 'middle'],
+            ], 16.5);
+            $ensureSpace($h);
+            $drawTableRow($cells, $h);
+        }
+
+        // Sibling statement
+        $y -= 13.0;
+        $childOrder = $identity->child_order !== null ? (string) $identity->child_order : '-';
+        $totalSiblings = $identity->total_siblings !== null ? (string) $identity->total_siblings : '-';
+        $ensureSpace(18.0);
+        $append($this->pdfText(
+            "Saya adalah anak ke {$childOrder} dari {$totalSiblings} bersaudara.",
+            $marginX,
+            $y,
+            9.5,
+            false
+        ));
+        $y -= 9.0;
+
+        // Section 2: RIWAYAT PENDIDIKAN
+        $eduWidths = [30.0, 72.0, 249.28, 80.0, 80.0];
+        $eduX = [
+            $marginX,
+            $marginX + $eduWidths[0],
+            $marginX + $eduWidths[0] + $eduWidths[1],
+            $marginX + $eduWidths[0] + $eduWidths[1] + $eduWidths[2],
+            $marginX + $eduWidths[0] + $eduWidths[1] + $eduWidths[2] + $eduWidths[3],
+        ];
+
+        [$eduBanner, $eduBannerH] = $computeRowHeight([[
+            'x' => $marginX,
+            'w' => $contentWidth,
+            'text' => 'RIWAYAT PENDIDIKAN',
+            'bold' => true,
+            'align' => 'center',
+            'valign' => 'middle',
+            'fontSize' => 9.5,
+        ]], 17.5);
+        [$eduHeader, $eduHeaderH] = $computeRowHeight([
+            ['x' => $eduX[0], 'w' => $eduWidths[0], 'text' => 'No.', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $eduX[1], 'w' => $eduWidths[1], 'text' => 'Jenjang', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $eduX[2], 'w' => $eduWidths[2], 'text' => 'Nama Lembaga Pendidikan', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $eduX[3], 'w' => $eduWidths[3], 'text' => 'Tahun Masuk', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $eduX[4], 'w' => $eduWidths[4], 'text' => 'Tahun Lulus', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+        ], 17.0);
+        $ensureSpace($eduBannerH + $eduHeaderH + 17.0);
+        $drawTableRow($eduBanner, $eduBannerH, 0.90);
+        $drawTableRow($eduHeader, $eduHeaderH, 0.90);
+
+        $educations = collect($identity->educations ?? [])
+            ->filter(fn (mixed $item): bool => is_array($item))
+            ->values();
+
+        if ($educations->isEmpty()) {
+            $educations = collect([
+                ['level' => 'SD', 'institution' => '-', 'entry_year' => '-', 'graduation_year' => '-'],
+                ['level' => 'SMP', 'institution' => '-', 'entry_year' => '-', 'graduation_year' => '-'],
+                ['level' => 'SMA', 'institution' => '-', 'entry_year' => '-', 'graduation_year' => '-'],
+            ]);
+        }
+
+        foreach ($educations as $idx => $edu) {
+            [$cells, $h] = $computeRowHeight([
+                ['x' => $eduX[0], 'w' => $eduWidths[0], 'text' => ($idx + 1) . '.', 'align' => 'center', 'valign' => 'middle'],
+                ['x' => $eduX[1], 'w' => $eduWidths[1], 'text' => $orDash((string) ($edu['level'] ?? '')), 'valign' => 'middle'],
+                ['x' => $eduX[2], 'w' => $eduWidths[2], 'text' => $orDash((string) ($edu['institution'] ?? '')), 'valign' => 'middle'],
+                ['x' => $eduX[3], 'w' => $eduWidths[3], 'text' => $orDash((string) ($edu['entry_year'] ?? '')), 'align' => 'center', 'valign' => 'middle'],
+                ['x' => $eduX[4], 'w' => $eduWidths[4], 'text' => $orDash((string) ($edu['graduation_year'] ?? '')), 'align' => 'center', 'valign' => 'middle'],
+            ], 16.5);
+            if (($y - $h) < $bottomLimit) {
+                $newPage();
+                $drawTableRow($eduHeader, $eduHeaderH, 0.90);
+            }
+            $drawTableRow($cells, $h);
+        }
+
+        $y -= 9.0;
+
+        // Section 3: IDENTITAS KELUARGA
+        $famWidths = [115.28, 198.0, 198.0];
+        $famX = [$marginX, $marginX + $famWidths[0], $marginX + $famWidths[0] + $famWidths[1]];
+
+        [$famBanner, $famBannerH] = $computeRowHeight([[
+            'x' => $marginX,
+            'w' => $contentWidth,
+            'text' => 'IDENTITAS KELUARGA',
+            'bold' => true,
+            'align' => 'center',
+            'valign' => 'middle',
+            'fontSize' => 9.5,
+        ]], 17.5);
+        [$famHeader, $famHeaderH] = $computeRowHeight([
+            ['x' => $famX[0], 'w' => $famWidths[0], 'text' => 'Data Keluarga', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $famX[1], 'w' => $famWidths[1], 'text' => 'Ayah', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $famX[2], 'w' => $famWidths[2], 'text' => 'Ibu', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+        ], 17.0);
+        $ensureSpace($famBannerH + $famHeaderH + 17.0);
+        $drawTableRow($famBanner, $famBannerH, 0.90);
+        $drawTableRow($famHeader, $famHeaderH, 0.90);
+
+        $familyRows = [
+            ['Nama', $identity->father_name, $identity->mother_name],
+            ['Usia', $identity->father_age, $identity->mother_age],
+            ['Pendidikan', $identity->father_education, $identity->mother_education],
+            ['Agama', $identity->father_religion, $identity->mother_religion],
+            ['Suku Bangsa', $identity->father_ethnicity, $identity->mother_ethnicity],
+            ['Pekerjaan', $identity->father_occupation, $identity->mother_occupation],
+            ['Perkawinan ke', $identity->father_marriage_order, $identity->mother_marriage_order],
+            ['Alamat', $identity->father_address, $identity->mother_address],
+        ];
+
+        foreach ($familyRows as [$label, $fatherVal, $motherVal]) {
+            [$cells, $h] = $computeRowHeight([
+                ['x' => $famX[0], 'w' => $famWidths[0], 'text' => $label, 'valign' => 'middle'],
+                ['x' => $famX[1], 'w' => $famWidths[1], 'text' => $orDash($fatherVal !== null ? (string) $fatherVal : ''), 'valign' => 'middle'],
+                ['x' => $famX[2], 'w' => $famWidths[2], 'text' => $orDash($motherVal !== null ? (string) $motherVal : ''), 'valign' => 'middle'],
+            ], 16.5);
+            if (($y - $h) < $bottomLimit) {
+                $newPage();
+                $drawTableRow($famHeader, $famHeaderH, 0.90);
+            }
+            $drawTableRow($cells, $h);
+        }
+
+        $y -= 9.0;
+
+        // Section 4: RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS
+        $hlWidths = [68.0, 26.0, 186.0, 36.0, 32.0, 163.28];
+        $hlX = [
+            $marginX,
+            $marginX + $hlWidths[0],
+            $marginX + $hlWidths[0] + $hlWidths[1],
+            $marginX + $hlWidths[0] + $hlWidths[1] + $hlWidths[2],
+            $marginX + $hlWidths[0] + $hlWidths[1] + $hlWidths[2] + $hlWidths[3],
+            $marginX + $hlWidths[0] + $hlWidths[1] + $hlWidths[2] + $hlWidths[3] + $hlWidths[4],
+        ];
+
+        [$hlBanner, $hlBannerH] = $computeRowHeight([[
+            'x' => $marginX,
+            'w' => $contentWidth,
+            'text' => 'RIWAYAT KESEHATAN FISIK DAN PSIKOLOGIS',
+            'bold' => true,
+            'align' => 'center',
+            'valign' => 'middle',
+            'fontSize' => 9.5,
+        ]], 17.5);
+        [$hlHeader, $hlHeaderH] = $computeRowHeight([
+            ['x' => $hlX[0], 'w' => $hlWidths[0], 'text' => 'Aspek', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $hlX[1], 'w' => $hlWidths[1], 'text' => 'No.', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $hlX[2], 'w' => $hlWidths[2], 'text' => 'Pertanyaan', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $hlX[3], 'w' => $hlWidths[3], 'text' => 'Tidak', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $hlX[4], 'w' => $hlWidths[4], 'text' => 'Ya', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+            ['x' => $hlX[5], 'w' => $hlWidths[5], 'text' => 'Keterangan (bila Ya)', 'bold' => true, 'align' => 'center', 'valign' => 'middle'],
+        ], 17.0);
+
+        $ensureSpace($hlBannerH + $hlHeaderH + 22.0);
+        $drawTableRow($hlBanner, $hlBannerH, 0.90);
+        $drawTableRow($hlHeader, $hlHeaderH, 0.90);
+
+        $normalizedHealth = Identity::normalizeHealthHistory($identity->health_history);
+        $groupedQuestions = [];
+        foreach (Identity::HEALTH_HISTORY_QUESTIONS as $key => $meta) {
+            $aspect = (string) ($meta['aspect'] ?? 'Fisik');
+            $groupedQuestions[$aspect][] = [
+                'key' => $key,
+                'number' => (int) ($meta['no'] ?? 0),
+                'question' => (string) ($meta['question'] ?? ''),
+            ];
+        }
+
+        foreach ($groupedQuestions as $aspect => $questions) {
+            $groupTopY = $y;
+            $groupHeight = 0.0;
+
+            foreach ($questions as $qMeta) {
+                $entry = $normalizedHealth[$qMeta['key']] ?? ['answer' => null, 'notes' => null];
+                $answer = (string) ($entry['answer'] ?? '');
+                $note = $answer === 'Ya'
+                    ? $orDash((string) ($entry['notes'] ?? ''))
+                    : trim((string) ($entry['notes'] ?? ''));
+
+                [$cells, $h] = $computeRowHeight([
+                    ['x' => $hlX[1], 'w' => $hlWidths[1], 'text' => $qMeta['number'] . '.', 'align' => 'center', 'valign' => 'middle'],
+                    ['x' => $hlX[2], 'w' => $hlWidths[2], 'text' => $qMeta['question'], 'valign' => 'middle'],
+                    ['x' => $hlX[3], 'w' => $hlWidths[3], 'checkmark' => ($answer === 'Tidak')],
+                    ['x' => $hlX[4], 'w' => $hlWidths[4], 'checkmark' => ($answer === 'Ya')],
+                    ['x' => $hlX[5], 'w' => $hlWidths[5], 'text' => $note, 'valign' => 'middle'],
+                ], 16.5);
+
+                if (($y - $h) < ($bottomLimit + 18.0)) {
+                    if ($groupHeight > 0.0) {
+                        $drawRect($hlX[0], $groupTopY, $hlWidths[0], $groupHeight);
+                        $midY = $groupTopY - ($groupHeight / 2.0) - ($fontSize * 0.32);
+                        $append($this->pdfCenteredText($aspect, $hlX[0], $hlWidths[0], $midY, $fontSize, true));
+                    }
+                    $newPage();
+                    $drawTableRow($hlHeader, $hlHeaderH, 0.90);
+                    $groupTopY = $y;
+                    $groupHeight = 0.0;
+                }
+
+                $drawTableRow($cells, $h);
+                $groupHeight += $h;
+            }
+
+            if ($groupHeight > 0.0) {
+                $drawRect($hlX[0], $groupTopY, $hlWidths[0], $groupHeight);
+                $midY = $groupTopY - ($groupHeight / 2.0) - ($fontSize * 0.32);
+                $append($this->pdfCenteredText($aspect, $hlX[0], $hlWidths[0], $midY, $fontSize, true));
+            }
+        }
+
+        // Italic Footer Note with vector checkmark
+        $y -= 13.0;
+        $ensureSpace(16.0);
+        $prefixNote = 'Beri tanda centang (';
+        $suffixNote = ') pada kolom Tidak atau Ya; bila Ya, jelaskan singkat.';
+        $noteSize = 9.0;
+        $prefixWidth = $this->measurePdfText($prefixNote, $noteSize, false);
+        $checkGap = 11.0;
+
+        $append($this->pdfText($prefixNote, $marginX, $y, $noteSize, false, true));
+        $drawCheckmark($marginX + $prefixWidth + ($checkGap / 2.0), $y + 2.8, 0.85);
+        $append($this->pdfText($suffixNote, $marginX + $prefixWidth + $checkGap, $y, $noteSize, false, true));
+
+        return $this->compilePdfDocument($pages, [], $pageWidth, $pageHeight);
+    }
+
     private function pdfEscape(string $text): string
     {
         $ascii = $this->normalizeForPdf($text);
@@ -1517,9 +1927,9 @@ class OfficialDocumentExporter
         return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $ascii);
     }
 
-    private function pdfText(string $text, float $x, float $y, float $size, bool $bold): string
+    private function pdfText(string $text, float $x, float $y, float $size, bool $bold, bool $italic = false): string
     {
-        $font = $bold ? '/F2' : '/F1';
+        $font = $bold ? '/F2' : ($italic ? '/F3' : '/F1');
 
         return sprintf('BT %s %.2F Tf %.2F %.2F Td (%s) Tj ET', $font, $size, $x, $y, $this->pdfEscape($text));
     }
@@ -1545,8 +1955,9 @@ class OfficialDocumentExporter
         $objects[2] = ''; // Placeholder for /Pages
         $objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>';
         $objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
+        $objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>';
 
-        $nextObj = 5;
+        $nextObj = 6;
         $xObjectEntries = [];
         foreach ($images as $alias => $img) {
             $objId = $nextObj++;
@@ -1558,7 +1969,7 @@ class OfficialDocumentExporter
         }
 
         $xObjDict = $xObjectEntries !== [] ? ' /XObject << ' . implode(' ', $xObjectEntries) . ' >>' : '';
-        $resources = "<< /Font << /F1 3 0 R /F2 4 0 R >>{$xObjDict} >>";
+        $resources = "<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>{$xObjDict} >>";
 
         $pageRefs = [];
         foreach ($pagesContent as $stream) {

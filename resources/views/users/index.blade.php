@@ -55,7 +55,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Role / Hak Akses <span class="text-rose-500">*</span></label>
                 <select name="role" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none">
-                    @foreach ($roles as $role)
+                    @foreach ($creatableRoles as $role)
                         <option value="{{ $role->value }}" @selected(old('role') === $role->value)>{{ $role->label() }}</option>
                     @endforeach
                 </select>
@@ -63,7 +63,7 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Kata Sandi <span class="text-rose-500">*</span></label>
-                <input type="password" name="password" required placeholder="Minimal 6 karakter"
+                <input type="password" name="password" required placeholder="Minimal 8 karakter"
                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none">
             </div>
 
@@ -106,12 +106,19 @@
                                        class="w-48 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-800">
                             </td>
                             <td class="px-3 py-3">
-                                <select name="role" form="update-user-{{ $userItem->id }}"
-                                        class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
-                                    @foreach ($roles as $role)
-                                        <option value="{{ $role->value }}" @selected($userItem->role === $role)>{{ $role->label() }}</option>
-                                    @endforeach
-                                </select>
+                                @if ($userItem->role === \App\Enums\UserRole::SuperAdmin)
+                                    <input type="hidden" name="role" form="update-user-{{ $userItem->id }}" value="{{ $userItem->role->value }}">
+                                    <span class="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-bold ring-1 ring-inset {{ $userItem->role->badgeClasses() }}">
+                                        {{ $userItem->role->label() }} (Akun Tunggal)
+                                    </span>
+                                @else
+                                    <select name="role" form="update-user-{{ $userItem->id }}"
+                                            class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                                        @foreach ($creatableRoles as $role)
+                                            <option value="{{ $role->value }}" @selected($userItem->role === $role)>{{ $role->label() }}</option>
+                                        @endforeach
+                                    </select>
+                                @endif
                             </td>
                             <td class="px-3 py-3">
                                 <input type="password" name="password" form="update-user-{{ $userItem->id }}" placeholder="Kosongkan jika tetap"

@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'driver' => env('WHATSAPP_DRIVER', 'fonnte'),
+        'endpoint' => env('WHATSAPP_API_URL', 'https://api.fonnte.com/send'),
+        'token' => env('WHATSAPP_API_TOKEN', ''),
+        'sender' => env('WHATSAPP_SENDER', '085710044423'),
+        'session' => env('WHATSAPP_SESSION', 'default'),
+        'timeout' => (int) env('WHATSAPP_TIMEOUT', 15),
+    ],
+
 ];

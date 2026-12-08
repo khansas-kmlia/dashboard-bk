@@ -3,15 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreIdentityRequest;
+use App\Models\CounselingRecord;
 use App\Models\Identity;
 use App\Models\ProdiItem;
-use App\Services\CsvTransferService;
 use App\Services\ExcelExportService;
+use App\Services\OfficialDocumentExporter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class IdentityController extends Controller
 {
@@ -34,8 +34,24 @@ class IdentityController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $recordIds = $records->getCollection()->pluck('id')->all();
+        $nitMap = [];
+        if ($recordIds !== []) {
+            $nitRows = CounselingRecord::query()
+                ->whereIn('identity_id', $recordIds)
+                ->whereNotNull('student_id_number')
+                ->where('student_id_number', '!=', '')
+                ->orderBy('id')
+                ->get(['identity_id', 'student_id_number']);
+
+            foreach ($nitRows as $nitRow) {
+                $nitMap[(int) $nitRow->identity_id] = trim((string) $nitRow->student_id_number);
+            }
+        }
+
         return view('bk.identitas', [
             'records' => $records,
+            'nitMap' => $nitMap,
             'search' => $search,
             'prodiFilter' => $prodiFilter,
             'tingkatFilter' => $tingkatFilter,
@@ -62,7 +78,36 @@ class IdentityController extends Controller
     {
         return view('bk.identitas_show', [
             'identity' => $identity,
+            'nit' => $this->resolveNitForPrint($identity),
         ]);
+    }
+
+    /**
+     * Download the recorded identity sheet as a formatted A4 PDF document.
+     */
+    public function downloadPdf(Identity $identity, OfficialDocumentExporter $exporter): HttpResponse
+    {
+        $nit = $this->resolveNitForPrint($identity);
+        $content = $exporter->buildIdentityPdf($identity, $nit);
+        $slug = preg_replace('/[^a-zA-Z0-9_-]+/', '-', trim((string) ($identity->full_name ?: 'taruna')));
+        $cleanSlug = strtolower(trim((string) $slug, '-')) ?: 'taruna';
+        $filename = 'riwayat-hidup-' . $cleanSlug . '.pdf';
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    private function resolveNitForPrint(Identity $identity): ?string
+    {
+        $nit = CounselingRecord::query()
+            ->where('identity_id', $identity->id)
+            ->latest('id')
+            ->value('student_id_number');
+
+        return is_string($nit) && trim($nit) !== '' ? trim($nit) : null;
     }
 
     /**
@@ -153,6 +198,7 @@ class IdentityController extends Controller
                 $identity->total_siblings,
                 $this->formatSiblingsSummary($identity->siblings ?? []),
                 $this->formatEducationsSummary($identity->educations ?? []),
+                $this->formatHealthHistorySummary($identity->health_history ?? []),
             ];
         }
 
@@ -162,9 +208,9 @@ class IdentityController extends Controller
     }
 
     /**
-     * Download an import-ready CSV template for Identity data (Super Admin only).
+     * Download an import-ready Excel (.xlsx) template for Identity data (Super Admin, Psikologi & Staff).
      */
-    public function downloadTemplate(CsvTransferService $csv): StreamedResponse
+    public function downloadTemplate(ExcelExportService $excel): HttpResponse
     {
         $sampleProdi = ProdiItem::names()[0] ?? 'Agen';
         $exampleRow = [
@@ -181,46 +227,49 @@ class IdentityController extends Controller
             $sampleProdi,
             'Muda',
             'Bpk. Contoh Ayah',
-            '50',
+            50,
             'D4 / S1',
             'Islam',
             'Jawa',
             'Pegawai Negeri Sipil',
-            '1',
-            '2',
+            1,
+            2,
             'Jl. Contoh Alamat No. 10',
             'Ibu Contoh Ibu',
-            '47',
+            47,
             'D4 / S1',
             'Islam',
             'Sunda',
             'Guru',
-            '1',
-            '2',
+            1,
+            2,
             'Jl. Contoh Alamat No. 10',
-            '1',
-            '2',
+            1,
+            2,
             '[]',
             '[]',
+            '{}',
         ];
 
-        return $csv->streamCsvDownload('Template-Import-Identitas-C-AJI.csv', $this->identityCsvHeaders(), [$exampleRow]);
+        $headers = array_slice($this->identityExcelHeaders(), 1);
+
+        return $excel->downloadXlsx('Template-Import-Identitas-C-AJI.xlsx', 'Template Identitas', $headers, [$exampleRow]);
     }
 
     /**
-     * Import Identity records from an uploaded CSV file (Super Admin only).
+     * Import Identity records from an uploaded Excel (.xlsx) file (Super Admin, Psikologi & Staff).
      */
-    public function importCsv(Request $request, CsvTransferService $csv): RedirectResponse
+    public function importCsv(Request $request, ExcelExportService $excel): RedirectResponse
     {
         $request->validate([
-            'import_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+            'import_file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
         ], [
-            'import_file.required' => 'Pilih file CSV data identitas terlebih dahulu.',
-            'import_file.mimes' => 'Format file harus berupa CSV (.csv).',
+            'import_file.required' => 'Pilih file Excel (.xlsx) data identitas terlebih dahulu.',
+            'import_file.mimes' => 'Format file harus berupa Excel (.xlsx).',
             'import_file.max' => 'Ukuran file maksimal 10 MB.',
         ]);
 
-        $parsed = $csv->readCsvFile($request->file('import_file'), $this->identityHeaderAliases());
+        $parsed = $excel->readXlsxFile($request->file('import_file'), $this->identityHeaderAliases());
         if ($parsed['error'] !== null) {
             return redirect()->route('bk.identitas')->with('error', $parsed['error']);
         }
@@ -231,7 +280,7 @@ class IdentityController extends Controller
         $rowErrors = [];
 
         foreach ($parsed['rows'] as $row) {
-            $result = $this->buildImportedIdentityPayload($row['data'], $csv, $allowedProdi);
+            $result = $this->buildImportedIdentityPayload($row['data'], $excel, $allowedProdi);
             if ($result['error'] !== null) {
                 $rowErrors[] = "Baris {$row['line']}: {$result['error']}";
                 continue;
@@ -242,12 +291,27 @@ class IdentityController extends Controller
                 ? ['full_name' => $payload['full_name'], 'cover_name' => $payload['cover_name']]
                 : ['full_name' => $payload['full_name']];
 
-            $identity = Identity::updateOrCreate($lookup, $payload);
-            if ($identity->wasRecentlyCreated) {
-                $created++;
-            } else {
+            $existingIdentity = Identity::where($lookup)->first();
+            if ($existingIdentity) {
+                if ($payload['siblings'] === null) {
+                    $payload['siblings'] = $existingIdentity->siblings ?? [];
+                }
+                if ($payload['educations'] === null) {
+                    $payload['educations'] = $existingIdentity->educations ?? [];
+                }
+                if ($payload['health_history'] === null) {
+                    $payload['health_history'] = $existingIdentity->health_history ?? Identity::normalizeHealthHistory([]);
+                }
+                $existingIdentity->update($payload);
                 $updated++;
+                continue;
             }
+
+            $payload['siblings'] = $payload['siblings'] ?? [];
+            $payload['educations'] = $payload['educations'] ?? [];
+            $payload['health_history'] = $payload['health_history'] ?? Identity::normalizeHealthHistory([]);
+            Identity::create($payload);
+            $created++;
         }
 
         $totalSuccess = $created + $updated;
@@ -279,6 +343,7 @@ class IdentityController extends Controller
     {
         $data['siblings'] = array_values($data['siblings'] ?? []);
         $data['educations'] = array_values($data['educations'] ?? []);
+        $data['health_history'] = Identity::normalizeHealthHistory($data['health_history'] ?? []);
 
         return $data;
     }
@@ -326,6 +391,7 @@ class IdentityController extends Controller
             'Jumlah Bersaudara',
             'Data Saudara',
             'Riwayat Pendidikan',
+            'Riwayat Kesehatan',
         ];
     }
 
@@ -386,6 +452,28 @@ class IdentityController extends Controller
     }
 
     /**
+     * Format physical & psychological health history cleanly for Excel readability.
+     *
+     * @param  array<string, mixed>  $healthHistory
+     */
+    private function formatHealthHistorySummary(array $healthHistory): string
+    {
+        $normalized = Identity::normalizeHealthHistory($healthHistory);
+        $items = [];
+
+        foreach (Identity::HEALTH_HISTORY_QUESTIONS as $key => $meta) {
+            $answer = $normalized[$key]['answer'] ?? null;
+            if ($answer === null) {
+                continue;
+            }
+            $notes = $normalized[$key]['notes'] ?? null;
+            $items[] = "{$meta['no']}. {$meta['question']}: {$answer}".($notes ? " ({$notes})" : '');
+        }
+
+        return $items !== [] ? implode("\n", $items) : '-';
+    }
+
+    /**
      * Ordered CSV column headers for Identity template/import.
      *
      * @return list<string>
@@ -427,11 +515,12 @@ class IdentityController extends Controller
             'total_siblings',
             'siblings_json',
             'educations_json',
+            'health_history_json',
         ];
     }
 
     /**
-     * Accepted CSV header aliases (English canonical & Indonesian labels).
+     * Accepted Excel header aliases (English canonical & Indonesian labels).
      *
      * @return array<string, string>
      */
@@ -462,25 +551,34 @@ class IdentityController extends Controller
             'agama ayah' => 'father_religion',
             'suku ayah' => 'father_ethnicity',
             'pekerjaan ayah' => 'father_occupation',
+            'pernikahan ke (ayah)' => 'father_marriage_order',
+            'jumlah anak (ayah)' => 'father_children_count',
+            'alamat ayah' => 'father_address',
             'nama ibu' => 'mother_name',
             'usia ibu' => 'mother_age',
             'pendidikan ibu' => 'mother_education',
             'agama ibu' => 'mother_religion',
             'suku ibu' => 'mother_ethnicity',
             'pekerjaan ibu' => 'mother_occupation',
+            'pernikahan ke (ibu)' => 'mother_marriage_order',
+            'jumlah anak (ibu)' => 'mother_children_count',
+            'alamat ibu' => 'mother_address',
             'anak ke' => 'child_order',
             'jumlah bersaudara' => 'total_siblings',
+            'data saudara' => 'siblings_json',
+            'riwayat pendidikan' => 'educations_json',
+            'riwayat kesehatan' => 'health_history_json',
         ]);
     }
 
     /**
-     * Validate and normalize one CSV row for Identity import.
+     * Validate and normalize one Excel row for Identity import.
      *
      * @param  array<string, string>  $raw
      * @param  list<string>  $allowedProdi
      * @return array{data: array<string, mixed>, error: ?string}
      */
-    private function buildImportedIdentityPayload(array $raw, CsvTransferService $csv, array $allowedProdi): array
+    private function buildImportedIdentityPayload(array $raw, ExcelExportService $excel, array $allowedProdi): array
     {
         $fullName = trim((string) ($raw['full_name'] ?? ''));
         if ($fullName === '') {
@@ -498,7 +596,7 @@ class IdentityController extends Controller
         }
 
         $birthDateRaw = trim((string) ($raw['birth_date'] ?? ''));
-        $birthDate = $birthDateRaw !== '' && $birthDateRaw !== '-' ? $csv->parseFlexibleDate($birthDateRaw) : null;
+        $birthDate = $birthDateRaw !== '' && $birthDateRaw !== '-' ? $excel->parseFlexibleDate($birthDateRaw) : null;
         if ($birthDateRaw !== '' && $birthDateRaw !== '-' && $birthDate === null) {
             return ['data' => [], 'error' => "Format tanggal lahir '{$birthDateRaw}' tidak valid (gunakan YYYY-MM-DD)."];
         }
@@ -524,10 +622,11 @@ class IdentityController extends Controller
             return ['data' => [], 'error' => 'Urutan anak (child_order) tidak boleh melebihi jumlah bersaudara (total_siblings).'];
         }
 
-        $siblings = $this->decodeJsonList($raw['siblings_json'] ?? null);
-        $educations = $this->decodeJsonList($raw['educations_json'] ?? null);
-        if ($siblings === null || $educations === null) {
-            return ['data' => [], 'error' => 'Format JSON pada siblings_json atau educations_json tidak valid.'];
+        $siblings = $this->decodeOptionalJsonList($raw['siblings_json'] ?? null);
+        $educations = $this->decodeOptionalJsonList($raw['educations_json'] ?? null);
+        $healthHistory = $this->decodeOptionalJsonObject($raw['health_history_json'] ?? null);
+        if ($siblings === false || $educations === false || $healthHistory === false) {
+            return ['data' => [], 'error' => 'Format JSON pada Data Saudara, Riwayat Pendidikan, atau Riwayat Kesehatan tidak valid.'];
         }
 
         return [
@@ -567,6 +666,7 @@ class IdentityController extends Controller
                 'total_siblings' => $totalSiblings,
                 'siblings' => $siblings,
                 'educations' => $educations,
+                'health_history' => is_array($healthHistory) ? Identity::normalizeHealthHistory($healthHistory) : null,
             ],
         ];
     }
@@ -602,21 +702,51 @@ class IdentityController extends Controller
     }
 
     /**
-     * @return list<array<string, mixed>>|null
+     * Decode JSON list when cell contains a JSON array, preserve null when formatted summary text is supplied, or false when malformed JSON.
+     *
+     * @return list<array<string, mixed>>|null|false
      */
-    private function decodeJsonList(?string $value): ?array
+    private function decodeOptionalJsonList(?string $value): array|null|false
     {
         $trimmed = trim((string) $value);
         if ($trimmed === '' || $trimmed === '-') {
-            return [];
+            return null;
+        }
+
+        if (! str_starts_with($trimmed, '[')) {
+            return null;
         }
 
         $decoded = json_decode($trimmed, true);
         if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
-            return null;
+            return false;
         }
 
         return array_values(array_filter($decoded, 'is_array'));
+    }
+
+    /**
+     * Decode JSON object for health history when supplied, preserve null on formatted summary text, or false when malformed JSON.
+     *
+     * @return array<string, mixed>|null|false
+     */
+    private function decodeOptionalJsonObject(?string $value): array|null|false
+    {
+        $trimmed = trim((string) $value);
+        if ($trimmed === '' || $trimmed === '-') {
+            return null;
+        }
+
+        if (! str_starts_with($trimmed, '{')) {
+            return null;
+        }
+
+        $decoded = json_decode($trimmed, true);
+        if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+            return false;
+        }
+
+        return $decoded;
     }
 }
 

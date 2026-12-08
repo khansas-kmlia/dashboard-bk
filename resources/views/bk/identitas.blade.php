@@ -1,15 +1,15 @@
 @extends('layouts.app')
 
 @section('page_title', 'Identitas')
-@section('page_subtitle', 'Pencatatan dan direktori biodata lengkap: Data Diri, Identitas Keluarga (Ayah & Ibu), Urutan Saudara, dan Riwayat Pendidikan')
+@section('page_subtitle', 'Pencatatan dan direktori biodata lengkap: Data Diri, Identitas Keluarga (Ayah & Ibu), Urutan Saudara, Riwayat Pendidikan, dan Riwayat Kesehatan')
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-6 no-print">
     <!-- Header Intro Card -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <h1 class="text-lg font-extrabold text-slate-900">Formulir Pencatatan Identitas Lengkap</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Terdiri dari 4 segmen terstruktur: Data Diri, Identitas Keluarga (Ayah & Ibu), Urutan Saudara, dan Riwayat Pendidikan</p>
+            <p class="text-xs text-slate-500 mt-0.5">Terdiri dari 5 segmen terstruktur: Data Diri, Identitas Keluarga (Ayah &amp; Ibu), Urutan Saudara, Riwayat Pendidikan, dan Riwayat Kesehatan Fisik &amp; Psikologis</p>
         </div>
         <span class="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 self-start sm:self-auto">
             Akses: {{ auth()->user()->role->label() }}
@@ -25,9 +25,9 @@
     @include('bk._export_import_panel', [
         'allowAccess' => auth()->user()?->canAccessIdentitas(),
         'badgeLabel' => 'Super Admin, Psikolog & Staff',
-        'title' => 'Export Excel & Import Data Identitas',
-        'description' => 'Unduh seluruh data identitas dalam format Microsoft Excel (.xlsx) atau impor data identitas secara massal menggunakan file CSV.',
-        'columnHint' => 'Export menghasilkan file Excel (.xlsx) terformat rapi. Untuk impor massal, gunakan Template CSV (kolom wajib: full_name, gender).',
+        'title' => 'Export & Import Excel Data Identitas',
+        'description' => 'Unduh seluruh data identitas ke file Microsoft Excel (.xlsx) atau impor data identitas secara massal menggunakan file Excel (.xlsx).',
+        'columnHint' => 'File hasil Export Excel dan Template Excel (.xlsx) dapat langsung diisi atau diperbarui lalu diimpor kembali (kolom wajib: Nama Lengkap, Jenis Kelamin).',
         'exportUrl' => route('bk.identitas.export', array_filter([
             'search' => $search,
             'prodi' => $prodiFilter,
@@ -36,7 +36,7 @@
         'exportLabel' => 'Export Identitas (Excel)',
         'templateUrl' => route('bk.identitas.template'),
         'importUrl' => route('bk.identitas.import'),
-        'importLabel' => 'Import CSV',
+        'importLabel' => 'Import Excel',
     ])
 
     <!-- Direktori Identitas Terdaftar -->
@@ -136,6 +136,15 @@
                                            class="rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-600 hover:text-white transition-colors">
                                             Detail
                                         </a>
+                                        <button type="button"
+                                                onclick="cetakIdentitasDirektori({{ $record->id }})"
+                                                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
+                                            Cetak
+                                        </button>
+                                        <a href="{{ route('bk.identitas.download', $record) }}"
+                                           class="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white transition-colors">
+                                            PDF
+                                        </a>
                                         <a href="{{ route('bk.identitas.edit', $record) }}"
                                            class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors">
                                             Edit
@@ -166,4 +175,37 @@
         @endif
     </div>
 </div>
+
+@include('bk._official_identity_sheet_styles')
+<div id="directory-print-target" class="print-only"></div>
+
+@foreach ($records as $record)
+    <template id="identity-sheet-tpl-{{ $record->id }}">
+        @include('bk._official_identity_sheet', [
+            'identity' => $record,
+            'nit' => $nitMap[$record->id] ?? null,
+        ])
+    </template>
+@endforeach
+
+<script>
+    function cetakIdentitasDirektori(identityId) {
+        const template = document.getElementById('identity-sheet-tpl-' + identityId);
+        const target = document.getElementById('directory-print-target');
+        if (!template || !target) {
+            return;
+        }
+
+        target.innerHTML = '';
+        target.appendChild(template.content.cloneNode(true));
+        window.print();
+    }
+
+    window.addEventListener('afterprint', function () {
+        const target = document.getElementById('directory-print-target');
+        if (target) {
+            target.innerHTML = '';
+        }
+    });
+</script>
 @endsection

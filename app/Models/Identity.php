@@ -97,6 +97,54 @@ class Identity extends Model
     ];
 
     /**
+     * Fixed questions for Segmen 5 — Riwayat Kesehatan Fisik dan Psikologis.
+     *
+     * @var array<string, array{aspect: string, no: int, question: string}>
+     */
+    public const HEALTH_HISTORY_QUESTIONS = [
+        'chronic_illness' => [
+            'aspect' => 'Fisik',
+            'no' => 1,
+            'question' => 'Memiliki penyakit kronis/berat',
+        ],
+        'hospitalized_or_surgery' => [
+            'aspect' => 'Fisik',
+            'no' => 2,
+            'question' => 'Pernah dirawat inap/dioperasi',
+        ],
+        'allergy' => [
+            'aspect' => 'Fisik',
+            'no' => 3,
+            'question' => 'Memiliki alergi obat/makanan',
+        ],
+        'routine_medication' => [
+            'aspect' => 'Fisik',
+            'no' => 4,
+            'question' => 'Mengonsumsi obat secara rutin',
+        ],
+        'psychologist_visit' => [
+            'aspect' => 'Psikologis',
+            'no' => 5,
+            'question' => 'Pernah ke psikolog/psikiater',
+        ],
+        'severe_trauma' => [
+            'aspect' => 'Psikologis',
+            'no' => 6,
+            'question' => 'Pernah mengalami trauma berat',
+        ],
+        'severe_problem' => [
+            'aspect' => 'Psikologis',
+            'no' => 7,
+            'question' => 'Sedang menghadapi masalah berat',
+        ],
+        'family_mental_disorder' => [
+            'aspect' => 'Psikologis',
+            'no' => 8,
+            'question' => 'Riwayat gangguan jiwa di keluarga',
+        ],
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -136,6 +184,7 @@ class Identity extends Model
         'total_siblings',
         'siblings',
         'educations',
+        'health_history',
     ];
 
     /**
@@ -157,7 +206,34 @@ class Identity extends Model
             'total_siblings' => 'integer',
             'siblings' => 'array',
             'educations' => 'array',
+            'health_history' => 'array',
         ];
+    }
+
+    /**
+     * Normalize health history entries across create, edit, and import inputs.
+     *
+     * @return array<string, array{answer: ?string, notes: ?string}>
+     */
+    public static function normalizeHealthHistory(mixed $input): array
+    {
+        $source = is_array($input) ? $input : [];
+        $normalized = [];
+
+        foreach (array_keys(self::HEALTH_HISTORY_QUESTIONS) as $key) {
+            $entry = is_array($source[$key] ?? null) ? $source[$key] : [];
+            $rawAnswer = trim((string) ($entry['answer'] ?? ''));
+            $answer = in_array($rawAnswer, ['Tidak', 'Ya'], true) ? $rawAnswer : null;
+            $rawNotes = trim((string) ($entry['notes'] ?? ''));
+            $notes = ($answer === 'Tidak' || $rawNotes === '') ? null : $rawNotes;
+
+            $normalized[$key] = [
+                'answer' => $answer,
+                'notes' => $notes,
+            ];
+        }
+
+        return $normalized;
     }
 
     /**
