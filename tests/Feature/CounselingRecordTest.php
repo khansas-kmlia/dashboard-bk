@@ -2209,7 +2209,7 @@ class CounselingRecordTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_local_demo_environment_autofills_super_admin_on_login_page(): void
+    public function test_login_page_does_not_autofill_demo_credentials_in_local_environment(): void
     {
         $originalEnv = $this->app['env'];
 
@@ -2218,9 +2218,10 @@ class CounselingRecordTest extends TestCase
 
             $this->get(route('login'))
                 ->assertOk()
-                ->assertSee('value="198001012005011001"', false)
-                ->assertSee('value="password"', false)
-                ->assertSee('id="btn-autofill-super-admin"', false);
+                ->assertDontSee('198001012005011001', false)
+                ->assertDontSee('value="password"', false)
+                ->assertDontSee('btn-autofill-super-admin', false)
+                ->assertDontSee('Auto-fill Demo Super Admin', false);
         } finally {
             $this->app['env'] = $originalEnv;
         }
@@ -2512,8 +2513,14 @@ class CounselingRecordTest extends TestCase
         $this->actingAs($staff)
             ->post(route('schedules.send-whatsapp', $schedule))
             ->assertRedirect(route('schedules.index'))
-            ->assertSessionHas('error')
-            ->assertSessionHas('whatsapp_fallback_url');
+            ->assertSessionHas('error');
+
+        $this->actingAs($staff)
+            ->get(route('schedules.index'))
+            ->assertOk()
+            ->assertSee('Kirim WA')
+            ->assertDontSee('WA App')
+            ->assertDontSee('Kirim via Aplikasi WA');
 
         $this->assertSame('failed', $schedule->fresh()->whatsapp_status);
 

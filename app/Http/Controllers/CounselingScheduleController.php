@@ -68,18 +68,12 @@ class CounselingScheduleController extends Controller
             ->where('location', CounselingSchedule::ROOM_2)
             ->count();
 
-        $whatsAppUrls = [];
-        foreach ($schedules as $schedule) {
-            $whatsAppUrls[$schedule->id] = $whatsApp->buildClickToChatUrl($schedule);
-        }
-
         return view('schedules.index', [
             'schedules' => $schedules,
             'psychologists' => $psychologists,
             'locationOptions' => CounselingSchedule::locationOptions(),
             'identityNames' => $identityNames,
             'identityPhones' => $identityPhones,
-            'whatsAppUrls' => $whatsAppUrls,
             'whatsAppIsLocal' => $whatsApp->isLocalDriver(),
             'whatsAppGatewayReady' => $whatsApp->isGatewayConfigured(),
             'whatsAppSender' => (string) config('services.whatsapp.sender', '085710044423'),
@@ -175,9 +169,7 @@ class CounselingScheduleController extends Controller
 
         return redirect()
             ->route('schedules.index')
-            ->with('error', $result['message'])
-            ->with('whatsapp_fallback_url', $result['whatsapp_url'])
-            ->with('whatsapp_fallback_name', $counselingSchedule->name);
+            ->with('error', $result['message']);
     }
 
     /**

@@ -9,7 +9,7 @@ import makeWASocket, {
     DisconnectReason,
     fetchLatestBaileysVersion,
     useMultiFileAuthState,
-} from '@whiskeysockets/baileys';
+} from 'baileys';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -115,6 +115,10 @@ async function startSocket() {
             printQRInTerminal: false,
             syncFullHistory: false,
             markOnlineOnConnect: false,
+            keepAliveIntervalMs: 25000,
+            connectTimeoutMs: 60000,
+            defaultQueryTimeoutMs: 60000,
+            retryRequestDelayMs: 2000,
         };
 
         if (version) {
@@ -190,17 +194,12 @@ async function startSocket() {
                     name: null,
                     senderMismatch: false,
                     lastError: loggedOut
-                        ? 'Sesi WhatsApp keluar. Silakan scan QR Code baru.'
+                        ? 'Sesi tertaut ditolak server WhatsApp (401). Klik "Putuskan Sesi" jika ingin memutus dan scan QR baru.'
                         : reasonText,
                 });
 
-                if (loggedOut) {
-                    updateState({ qrDataUrl: null });
-                    await clearAuthDirectory();
-                    scheduleReconnect(1000);
-                } else {
-                    scheduleReconnect(3000);
-                }
+                // Never wipe auth_info automatically; session persists until /logout is explicitly triggered.
+                scheduleReconnect(loggedOut ? 15000 : 3000);
             }
         });
     } catch (err) {
@@ -287,6 +286,7 @@ app.post('/send', async (req, res) => {
             sender: gatewayState.phone,
         });
     } catch (err) {
+        console.error('[WA Gateway] /send failed:', err?.stack || err);
         return res.status(500).json({
             status: false,
             reason: 'Gagal mengirim pesan WhatsApp: ' + (err?.message || 'Kesalahan tidak diketahui'),

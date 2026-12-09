@@ -6,19 +6,9 @@
 @section('content')
 <div class="w-full space-y-6">
     @if (session('error'))
-        <div class="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-start gap-3">
-                <span class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">!</span>
-                <span>{{ session('error') }}</span>
-            </div>
-            @if (session('whatsapp_fallback_url'))
-                <a href="{{ session('whatsapp_fallback_url') }}"
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition-colors shrink-0">
-                    <span>Kirim via Aplikasi WA ({{ session('whatsapp_fallback_name') }})</span>
-                </a>
-            @endif
+        <div class="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-800 flex items-center gap-3">
+            <span class="w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0">!</span>
+            <span>{{ session('error') }}</span>
         </div>
     @endif
 
@@ -89,7 +79,7 @@
                         @if ($whatsAppGatewayReady)
                             Web bertindak satu arah sebagai Unit BK untuk mengirim pengingat jadwal konseling sebanyak 1 kali pada pukul 08:00 WIB di hari jadwal (durasi sesi otomatis +60 menit), tanpa fitur membalas atau menelepon.
                         @else
-                            Web bertindak satu arah sebagai Unit BK (1x pengingat jam 08:00 WIB di hari jadwal, tanpa balas/telepon). Isi <code class="font-mono font-semibold">WHATSAPP_API_TOKEN</code> pada <code class="font-mono font-semibold">.env</code> untuk kirim otomatis, atau gunakan tombol <strong>WA App</strong> per baris sebelum status terkirim.
+                            Web bertindak satu arah sebagai Unit BK (1x pengingat jam 08:00 WIB di hari jadwal, tanpa balas/telepon). Isi <code class="font-mono font-semibold">WHATSAPP_API_TOKEN</code> pada <code class="font-mono font-semibold">.env</code> untuk mengaktifkan pengiriman otomatis dan tombol <strong>Kirim WA</strong>.
                         @endif
                     </p>
                 </div>
@@ -398,12 +388,6 @@
                                                     Kirim WA
                                                 </button>
                                             </form>
-                                            <a href="{{ $whatsAppUrls[$schedule->id] ?? '#' }}"
-                                               target="_blank"
-                                               rel="noopener noreferrer"
-                                               class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors">
-                                                WA App
-                                            </a>
                                         @else
                                             <span class="rounded-lg bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
                                                 Sudah 1x
@@ -528,10 +512,10 @@
 
                 if (data.connected) {
                     badge.className = 'mt-0.5 inline-flex items-center rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shrink-0';
-                    badge.textContent = 'Terhubung';
+                    badge.textContent = 'Terhubung Permanen';
                     const activeNumber = data.phone || expectedSender;
                     const activeName = data.name ? ' (' + data.name + ')' : '';
-                    desc.textContent = 'Terhubung ke WhatsApp ' + activeNumber + activeName + '. Pengingat otomatis jam 08:00 WIB & tombol Kirim WA siap digunakan.';
+                    desc.textContent = 'Terhubung ke WhatsApp ' + activeNumber + activeName + '. Tautan tersimpan permanen dan tetap aktif selama tidak menekan tombol "Putuskan Sesi".';
                     qrContainer.classList.add('hidden');
                     logoutForm.classList.remove('hidden');
 
@@ -558,10 +542,10 @@
                 }
 
                 badge.className = 'mt-0.5 inline-flex items-center rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white shrink-0';
-                badge.textContent = 'Memuat QR...';
-                desc.textContent = data.lastError || 'Menghubungkan ke server WhatsApp Web untuk menyiapkan QR Code...';
+                badge.textContent = data.status === 'disconnected' ? 'Terputus Sementara' : 'Menghubungkan...';
+                desc.textContent = data.lastError || 'Menghubungkan ke server WhatsApp Web memakai tautan tersimpan...';
                 qrContainer.classList.add('hidden');
-                logoutForm.classList.add('hidden');
+                logoutForm.classList.toggle('hidden', data.status !== 'disconnected');
                 mismatchWarning.classList.add('hidden');
                 scheduleNextPoll(2500);
             } catch (err) {
