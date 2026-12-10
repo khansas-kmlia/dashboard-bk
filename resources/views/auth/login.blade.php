@@ -12,8 +12,6 @@
 
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @else
-        <script src="https://cdn.tailwindcss.com"></script>
     @endif
 </head>
 <body class="relative min-h-full font-sans text-slate-800 antialiased flex items-center justify-center p-4 sm:p-6 selection:bg-sky-500 selection:text-white">

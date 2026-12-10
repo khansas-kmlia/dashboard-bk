@@ -2389,6 +2389,7 @@ class CounselingRecordTest extends TestCase
                 'schedule_time' => '09:30',
                 'location' => CounselingSchedule::ROOM_1,
                 'counselor_name' => $firstPsychologist,
+                'counselor_phone_number' => '085299998888',
             ])
             ->assertRedirect(route('schedules.index'));
 
@@ -2398,16 +2399,20 @@ class CounselingRecordTest extends TestCase
             'schedule_time' => '09:30',
             'location' => CounselingSchedule::ROOM_1,
             'counselor_name' => $firstPsychologist,
+            'counselor_phone_number' => '085299998888',
             'created_by' => $staff->id,
         ]);
 
-        // Schedule list renders recorded phone number
+        // Schedule list renders both participant & psychologist phone numbers
         $this->actingAs($staff)
             ->get(route('schedules.index'))
             ->assertOk()
-            ->assertSee('081234567890');
+            ->assertSee('Nomor Telepon Peserta')
+            ->assertSee('Nomor Telepon Psikolog')
+            ->assertSee('081234567890')
+            ->assertSee('085299998888');
 
-        // Reject missing phone_number, invalid counseling room, and unregistered counselor
+        // Reject missing phone_number, missing counselor_phone_number, invalid room, and unregistered counselor
         $this->actingAs($psikologi)
             ->post(route('schedules.store'), [
                 'name' => 'Taruna Uji Validasi',
@@ -2416,10 +2421,16 @@ class CounselingRecordTest extends TestCase
                 'schedule_time' => '10:00',
                 'location' => 'Ruang Sembarang',
                 'counselor_name' => 'Psikolog Tidak Terdaftar',
+                'counselor_phone_number' => '',
             ])
-            ->assertSessionHasErrors(['phone_number', 'location', 'counselor_name']);
+            ->assertSessionHasErrors(['phone_number', 'location', 'counselor_name', 'counselor_phone_number']);
 
-        // Super Admin & Psikolog can edit/update phone_number, room & psychologist
+        // Follow validation redirect on /jadwal so flashed old input is consumed before opening edit
+        $this->actingAs($psikologi)
+            ->get(route('schedules.index'))
+            ->assertOk();
+
+        // Super Admin & Psikolog can edit/update phone numbers, room & psychologist
         $schedule = CounselingSchedule::where('name', 'Taruna Dimas Arya')->firstOrFail();
 
         $this->actingAs($superAdmin)
@@ -2427,7 +2438,8 @@ class CounselingRecordTest extends TestCase
             ->assertOk()
             ->assertSee('Edit Jadwal Konseling')
             ->assertSee('Taruna Dimas Arya')
-            ->assertSee('081234567890');
+            ->assertSee('081234567890')
+            ->assertSee('085299998888');
 
         $this->actingAs($psikologi)
             ->put(route('schedules.update', $schedule), [
@@ -2437,6 +2449,7 @@ class CounselingRecordTest extends TestCase
                 'schedule_time' => '14:00',
                 'location' => CounselingSchedule::ROOM_2,
                 'counselor_name' => $secondPsychologist,
+                'counselor_phone_number' => '081377776666',
             ])
             ->assertRedirect(route('schedules.index'));
 
@@ -2447,6 +2460,7 @@ class CounselingRecordTest extends TestCase
             'schedule_time' => '14:00',
             'location' => CounselingSchedule::ROOM_2,
             'counselor_name' => $secondPsychologist,
+            'counselor_phone_number' => '081377776666',
         ]);
 
         // Super Admin can delete a schedule; Atasan is forbidden from deleting
@@ -2473,6 +2487,7 @@ class CounselingRecordTest extends TestCase
             'schedule_time' => '16:35',
             'location' => CounselingSchedule::ROOM_1,
             'counselor_name' => 'Bella Kissela, M.Psi., Psikolog.',
+            'counselor_phone_number' => '085299998888',
             'created_by' => $staff->id,
         ]);
 
@@ -2529,7 +2544,7 @@ class CounselingRecordTest extends TestCase
             ->post(route('schedules.send-whatsapp', $schedule))
             ->assertForbidden();
 
-        // With gateway token configured, scheduled daily 08:00 command sends exact payload
+        // With gateway token configured, scheduled daily 08:00 WIB command sends only on the scheduled date
         config([
             'services.whatsapp.token' => 'test-fonnte-token-085710044423',
         ]);
@@ -2538,6 +2553,17 @@ class CounselingRecordTest extends TestCase
             'https://api.fonnte.com/send' => Http::response(['status' => true, 'id' => ['msg-1']], 200),
         ]);
 
+        // One day before scheduled date (2026-12-07 08:00 WIB): does not send yet
+        Carbon::setTestNow(Carbon::create(2026, 12, 7, 8, 0, 0, 'Asia/Jakarta'));
+        try {
+            $earlyCode = Artisan::call('schedules:send-reminders');
+            $this->assertSame(0, $earlyCode);
+        } finally {
+            Carbon::setTestNow();
+        }
+        Http::assertNothingSent();
+
+        // On scheduled date at 08:00 WIB (2026-12-08 08:00 WIB): sends once to both participant & psychologist
         Carbon::setTestNow(Carbon::create(2026, 12, 8, 8, 0, 0, 'Asia/Jakarta'));
         try {
             $exitCode = Artisan::call('schedules:send-reminders');
@@ -2546,10 +2572,17 @@ class CounselingRecordTest extends TestCase
             Carbon::setTestNow();
         }
 
+        Http::assertSentCount(2);
         Http::assertSent(function ($request) use ($expectedMessage): bool {
             return $request->url() === 'https://api.fonnte.com/send'
                 && $request->header('Authorization') === ['test-fonnte-token-085710044423']
                 && $request['target'] === '6285121393223'
+                && $request['message'] === $expectedMessage;
+        });
+        Http::assertSent(function ($request) use ($expectedMessage): bool {
+            return $request->url() === 'https://api.fonnte.com/send'
+                && $request->header('Authorization') === ['test-fonnte-token-085710044423']
+                && $request['target'] === '6285299998888'
                 && $request['message'] === $expectedMessage;
         });
 
@@ -2635,6 +2668,7 @@ class CounselingRecordTest extends TestCase
             'schedule_time' => '10:00',
             'location' => CounselingSchedule::ROOM_2,
             'counselor_name' => 'Revina Mariska, M.Psi., Psikolog.',
+            'counselor_phone_number' => '085299998888',
             'created_by' => $staff->id,
         ]);
 
@@ -2643,11 +2677,57 @@ class CounselingRecordTest extends TestCase
             ->assertRedirect(route('schedules.index'))
             ->assertSessionHas('success');
 
+        Http::assertSent(fn ($req): bool => $req->url() === 'http://127.0.0.1:3001/send' && $req['target'] === '6285121393223');
+        Http::assertSent(fn ($req): bool => $req->url() === 'http://127.0.0.1:3001/send' && $req['target'] === '6285299998888');
+
         $this->assertSame('sent', $secondSchedule->fresh()->whatsapp_status);
 
         $this->actingAs($staff)
             ->post(route('schedules.whatsapp.logout'))
             ->assertRedirect(route('schedules.index'))
             ->assertSessionHas('success');
+    }
+
+    public function test_security_headers_and_xlsx_xxe_upload_protection(): void
+    {
+        $staff = User::factory()->create(['role' => UserRole::Staff->value]);
+
+        // Guest login screen enforces anti-clickjacking, anti-ad CSP & no third-party CDN scripts
+        $loginRes = $this->get(route('login'))
+            ->assertOk()
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin')
+            ->assertHeader('Cross-Origin-Resource-Policy', 'same-origin')
+            ->assertHeader('X-Permitted-Cross-Domain-Policies', 'none')
+            ->assertDontSee('cdn.tailwindcss.com', false);
+
+        $csp = (string) $loginRes->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("frame-src 'none'", $csp);
+        $this->assertStringContainsString("object-src 'none'", $csp);
+        $this->assertStringContainsString("worker-src 'none'", $csp);
+
+        // Authenticated pages disable proxy/browser caching
+        $dashRes = $this->actingAs($staff)
+            ->get(route('bk.dashboard'))
+            ->assertOk()
+            ->assertDontSee('cdn.tailwindcss.com', false);
+        $this->assertStringContainsString('no-store', (string) $dashRes->headers->get('Cache-Control'));
+
+        // Excel importer rejects XML containing <!DOCTYPE / <!ENTITY (XXE prevention)
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'xxe') . '.xlsx';
+        $zip = new \ZipArchive;
+        $zip->open($tmpXlsx, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><worksheet><sheetData><row r="1"><c r="A1"><is><t>Nama</t></is></c></row></sheetData></worksheet>');
+        $zip->close();
+
+        try {
+            $upload = new UploadedFile($tmpXlsx, 'malicious.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+            $result = app(\App\Services\ExcelExportService::class)->readXlsxFile($upload, ['nama' => 'full_name']);
+            $this->assertSame([], $result['rows']);
+            $this->assertNotNull($result['error']);
+        } finally {
+            @unlink($tmpXlsx);
+        }
     }
 }

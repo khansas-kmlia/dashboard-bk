@@ -10,4 +10,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('schedules:send-reminders')
     ->dailyAt('08:00')
+    ->withoutOverlapping()
     ->timezone('Asia/Jakarta');

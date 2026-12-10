@@ -15,6 +15,8 @@ class ExcelExportService
 {
     private const MAX_IMPORT_ROWS = 5000;
 
+    private const MAX_XML_ENTRY_BYTES = 26214400; // 25 MB uncompressed cap against ZIP bombs
+
     /**
      * Build a standards-compliant Excel (.xlsx) workbook binary with styled header and auto column widths.
      *
@@ -113,7 +115,7 @@ class ExcelExportService
 
         $sharedStrings = $this->parseSharedStrings($zip);
         $sheetPath = $this->resolveFirstWorksheetPath($zip);
-        $sheetXml = $zip->getFromName($sheetPath);
+        $sheetXml = $this->readZipEntrySafely($zip, $sheetPath);
         $zip->close();
 
         if (! is_string($sheetXml) || trim($sheetXml) === '') {
@@ -224,7 +226,7 @@ class ExcelExportService
      */
     private function parseSharedStrings(ZipArchive $zip): array
     {
-        $xml = $zip->getFromName('xl/sharedStrings.xml');
+        $xml = $this->readZipEntrySafely($zip, 'xl/sharedStrings.xml');
         if (! is_string($xml) || trim($xml) === '') {
             return [];
         }
@@ -248,8 +250,8 @@ class ExcelExportService
 
     private function resolveFirstWorksheetPath(ZipArchive $zip): string
     {
-        $workbookXml = $zip->getFromName('xl/workbook.xml');
-        $relsXml = $zip->getFromName('xl/_rels/workbook.xml.rels');
+        $workbookXml = $this->readZipEntrySafely($zip, 'xl/workbook.xml');
+        $relsXml = $this->readZipEntrySafely($zip, 'xl/_rels/workbook.xml.rels');
 
         if (is_string($workbookXml) && is_string($relsXml)) {
             $wbDom = $this->loadSafeXml($workbookXml);
@@ -378,8 +380,25 @@ class ExcelExportService
         return $text;
     }
 
+    private function readZipEntrySafely(ZipArchive $zip, string $entryName): ?string
+    {
+        $stat = $zip->statName($entryName);
+        if (! is_array($stat) || ($stat['size'] ?? 0) > self::MAX_XML_ENTRY_BYTES) {
+            return null;
+        }
+
+        $content = $zip->getFromName($entryName);
+
+        return is_string($content) ? $content : null;
+    }
+
     private function loadSafeXml(string $xml): ?DOMDocument
     {
+        // Reject XML containing DOCTYPE or ENTITY declarations to block XXE / entity expansion attacks.
+        if (preg_match('/<!DOCTYPE|<!ENTITY/i', $xml) === 1) {
+            return null;
+        }
+
         $dom = new DOMDocument;
         $previousErrors = libxml_use_internal_errors(true);
         $loaded = $dom->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);

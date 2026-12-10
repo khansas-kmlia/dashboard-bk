@@ -22,10 +22,10 @@
                     </span>
                     <div class="text-xs text-slate-700">
                         <p class="font-bold text-slate-900">
-                            Unit BK ({{ $whatsAppSender }}) &bull; Pengingat WhatsApp Web Lokal Jam 08:00 WIB (1x Kirim, Satu Arah)
+                            Unit BK ({{ $whatsAppSender }}) &bull; Pengingat WhatsApp Web Lokal Jam 08:00 WIB (1x Kirim ke Peserta &amp; Psikolog, Satu Arah)
                         </p>
                         <p id="wa-status-desc" class="mt-0.5 text-slate-600">
-                            Memeriksa koneksi WhatsApp Web lokal. Web bertindak satu arah mengirim reminder 1x di jam 08:00 WIB pada hari jadwal, tanpa balas/telepon.
+                            Memeriksa koneksi WhatsApp Web lokal. Web bertindak satu arah mengirim reminder 1x pukul 08:00 WIB di hari jadwal ke nomor peserta &amp; psikolog, tanpa balas/telepon.
                         </p>
                     </div>
                 </div>
@@ -72,12 +72,12 @@
                 </span>
                 <div class="text-xs {{ $whatsAppGatewayReady ? 'text-emerald-900' : 'text-amber-950' }}">
                     <p class="font-bold">
-                        Unit BK ({{ $whatsAppSender }}) &bull; Pengingat WhatsApp Jam 08:00 WIB (1x Kirim, Satu Arah)
+                        Unit BK ({{ $whatsAppSender }}) &bull; Pengingat WhatsApp Jam 08:00 WIB (1x Kirim ke Peserta &amp; Psikolog, Satu Arah)
                         — {{ $whatsAppGatewayReady ? 'Gateway API Terkonfigurasi' : 'Menunggu WHATSAPP_API_TOKEN di .env' }}
                     </p>
                     <p class="mt-0.5 opacity-90">
                         @if ($whatsAppGatewayReady)
-                            Web bertindak satu arah sebagai Unit BK untuk mengirim pengingat jadwal konseling sebanyak 1 kali pada pukul 08:00 WIB di hari jadwal (durasi sesi otomatis +60 menit), tanpa fitur membalas atau menelepon.
+                            Web bertindak satu arah sebagai Unit BK untuk mengirim pengingat jadwal konseling sebanyak 1 kali setiap pukul 08:00 WIB di hari jadwal (durasi sesi otomatis +60 menit) ke nomor peserta &amp; psikolog, tanpa fitur membalas atau menelepon.
                         @else
                             Web bertindak satu arah sebagai Unit BK (1x pengingat jam 08:00 WIB di hari jadwal, tanpa balas/telepon). Isi <code class="font-mono font-semibold">WHATSAPP_API_TOKEN</code> pada <code class="font-mono font-semibold">.env</code> untuk mengaktifkan pengiriman otomatis dan tombol <strong>Kirim WA</strong>.
                         @endif
@@ -179,7 +179,7 @@
 
             <div class="md:col-span-3">
                 <label for="phone_number" class="block text-xs font-bold text-slate-700 mb-1.5">
-                    Nomor Telepon <span class="text-rose-500">*</span>
+                    Nomor Telepon Peserta <span class="text-rose-500">*</span>
                 </label>
                 <input type="tel"
                        name="phone_number"
@@ -217,7 +217,7 @@
                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
             </div>
 
-            <div class="md:col-span-4">
+            <div class="md:col-span-3">
                 <label for="location" class="block text-xs font-bold text-slate-700 mb-1.5">
                     Tempat <span class="text-rose-500">*</span>
                 </label>
@@ -232,7 +232,7 @@
                 </select>
             </div>
 
-            <div class="md:col-span-5">
+            <div class="md:col-span-4">
                 <label for="counselor_name" class="block text-xs font-bold text-slate-700 mb-1.5">
                     Nama Konselor (Psikolog) <span class="text-rose-500">*</span>
                 </label>
@@ -250,6 +250,19 @@
             </div>
 
             <div class="md:col-span-3">
+                <label for="counselor_phone_number" class="block text-xs font-bold text-slate-700 mb-1.5">
+                    Nomor Telepon Psikolog <span class="text-rose-500">*</span>
+                </label>
+                <input type="tel"
+                       name="counselor_phone_number"
+                       id="counselor_phone_number"
+                       required
+                       value="{{ old('counselor_phone_number') }}"
+                       placeholder="Contoh: 081234567890"
+                       class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
+            </div>
+
+            <div class="md:col-span-2">
                 <button type="submit"
                         class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-sky-500 transition-colors cursor-pointer">
                     <span>+ Simpan Jadwal</span>
@@ -324,11 +337,11 @@
                         <tr>
                             <th class="py-3 pl-6 pr-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 w-12">No.</th>
                             <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Nama</th>
-                            <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Nomor Telepon</th>
+                            <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">No. Telp Peserta</th>
                             <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Hari / Tanggal</th>
                             <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Waktu</th>
                             <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Tempat</th>
-                            <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Nama Konselor</th>
+                            <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Konselor &amp; No. Telp</th>
                             <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">Status WA</th>
                             <th class="py-3 pl-3 pr-6 text-right text-xs font-bold uppercase tracking-wider text-slate-500">Aksi</th>
                         </tr>
@@ -359,7 +372,8 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-3 text-xs font-semibold text-slate-800">
-                                    {{ $schedule->counselor_name }}
+                                    <div>{{ $schedule->counselor_name }}</div>
+                                    <div class="text-[11px] font-medium text-slate-500 mt-0.5">{{ $schedule->counselor_phone_number ?: '-' }}</div>
                                 </td>
                                 <td class="py-3.5 px-3 text-xs whitespace-nowrap">
                                     @if ($schedule->whatsapp_status === 'sent')
@@ -373,8 +387,9 @@
                                             Gagal Kirim
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800">
-                                            Terjadwal 08:00
+                                        <span class="inline-flex items-center rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800"
+                                              title="Terkirim otomatis pukul 08:00 WIB pada hari jadwal ({{ $schedule->schedule_date?->format('d/m/Y') }})">
+                                            Terjadwal 08:00 WIB
                                         </span>
                                     @endif
                                 </td>
@@ -515,7 +530,7 @@
                     badge.textContent = 'Terhubung Permanen';
                     const activeNumber = data.phone || expectedSender;
                     const activeName = data.name ? ' (' + data.name + ')' : '';
-                    desc.textContent = 'Terhubung ke WhatsApp ' + activeNumber + activeName + '. Tautan tersimpan permanen dan tetap aktif selama tidak menekan tombol "Putuskan Sesi".';
+                    desc.textContent = 'Terhubung ke WhatsApp ' + activeNumber + activeName + '. Tautan tersimpan permanen — pengingat otomatis terkirim 1x pada jam 08:00 WIB di hari jadwal ke kedua nomor selama tidak menekan "Putuskan Sesi".';
                     qrContainer.classList.add('hidden');
                     logoutForm.classList.remove('hidden');
 

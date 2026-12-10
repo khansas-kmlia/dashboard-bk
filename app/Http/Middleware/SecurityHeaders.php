@@ -27,13 +27,16 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+        $response->headers->set('X-Permitted-Cross-Domain-Policies', 'none');
+        $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
+        $response->headers->set('Cross-Origin-Resource-Policy', 'same-origin');
         $response->headers->set('X-XSS-Protection', '0');
 
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        $response->headers->set('Content-Security-Policy', $this->buildContentSecurityPolicy());
+        $response->headers->set('Content-Security-Policy', $this->buildContentSecurityPolicy($request->isSecure()));
 
         // Prevent browsers and shared proxies from caching confidential authenticated HTML pages
         $contentType = (string) $response->headers->get('Content-Type', '');
@@ -49,7 +52,7 @@ class SecurityHeaders
     /**
      * Build a strict Content Security Policy compatible with compiled Vite assets and Google Fonts.
      */
-    private function buildContentSecurityPolicy(): string
+    private function buildContentSecurityPolicy(bool $isSecure = false): string
     {
         $viteOrigins = '';
         $viteWsOrigins = '';
@@ -74,11 +77,19 @@ class SecurityHeaders
             "font-src 'self' https://fonts.gstatic.com data:{$viteOrigins}",
             "img-src 'self' data: blob:{$viteOrigins}",
             "connect-src 'self'{$viteWsOrigins}",
+            "frame-src 'none'",
+            "media-src 'none'",
+            "worker-src 'none'",
+            "manifest-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'self'",
         ];
+
+        if ($isSecure) {
+            $directives[] = 'upgrade-insecure-requests';
+        }
 
         return implode('; ', $directives);
     }

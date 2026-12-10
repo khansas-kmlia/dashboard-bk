@@ -186,11 +186,11 @@ class WhatsAppService
             ];
         }
 
-        $targetPhone = CounselingSchedule::normalizeWhatsappNumber($schedule->phone_number);
+        $targets = $schedule->recipientPhoneTargets();
         $senderNumber = trim((string) config('services.whatsapp.sender', '085710044423'));
         $fallbackUrl = $this->buildClickToChatUrl($schedule);
 
-        if ($targetPhone === '') {
+        if ($targets === []) {
             $reason = 'Nomor telepon tujuan belum diisi atau tidak valid.';
             $this->markFailed($schedule, $reason);
 
@@ -214,82 +214,94 @@ class WhatsAppService
             ];
         }
 
-        $driver = strtolower(trim((string) config('services.whatsapp.driver', 'fonnte')));
+        $driver = strtolower(trim((string) config('services.whatsapp.driver', 'local')));
         $endpoint = trim((string) config('services.whatsapp.endpoint', ''));
         $token = trim((string) config('services.whatsapp.token', ''));
         $session = trim((string) config('services.whatsapp.session', 'default'));
         $timeout = max(5, (int) config('services.whatsapp.timeout', 15));
         $message = $this->buildReminderMessage($schedule);
 
-        try {
-            $response = $this->dispatchGatewayRequest(
-                $driver,
-                $endpoint,
-                $token,
-                $senderNumber,
-                $session,
-                $targetPhone,
-                $message,
-                $timeout
-            );
+        $sentTargets = [];
+        $failedReasons = [];
 
-            $errorMessage = $this->extractFailureReason($driver, $response);
-            if ($errorMessage !== null) {
-                $this->markFailed($schedule, $errorMessage);
-                Log::warning('WhatsApp schedule reminder failed', [
+        foreach ($targets as $target) {
+            $targetPhone = $target['normalized'];
+
+            try {
+                $response = $this->dispatchGatewayRequest(
+                    $driver,
+                    $endpoint,
+                    $token,
+                    $senderNumber,
+                    $session,
+                    $targetPhone,
+                    $message,
+                    $timeout
+                );
+
+                $errorMessage = $this->extractFailureReason($driver, $response);
+                if ($errorMessage !== null) {
+                    $failedReasons[] = "{$target['label']} ({$target['raw']}): {$errorMessage}";
+                    Log::warning('WhatsApp schedule reminder failed', [
+                        'schedule_id' => $schedule->id,
+                        'recipient_role' => $target['label'],
+                        'driver' => $driver,
+                        'target' => $targetPhone,
+                        'error' => $errorMessage,
+                    ]);
+                    continue;
+                }
+
+                $sentTargets[] = $target['raw'];
+                Log::info('WhatsApp schedule reminder sent', [
                     'schedule_id' => $schedule->id,
+                    'recipient_role' => $target['label'],
+                    'driver' => $driver,
+                    'sender' => $senderNumber,
+                    'target' => $targetPhone,
+                ]);
+            } catch (Throwable $exception) {
+                $isLocal = $driver === 'local';
+                $reason = $isLocal
+                    ? 'Layanan WhatsApp Web lokal belum aktif di ' . $endpoint . '. Pastikan server WhatsApp lokal berjalan dan QR Code sudah dipindai.'
+                    : 'Koneksi ke WhatsApp Gateway gagal: ' . $exception->getMessage();
+                $failedReasons[] = "{$target['label']} ({$target['raw']}): {$reason}";
+                Log::warning('WhatsApp schedule reminder exception', [
+                    'schedule_id' => $schedule->id,
+                    'recipient_role' => $target['label'],
                     'driver' => $driver,
                     'target' => $targetPhone,
-                    'error' => $errorMessage,
+                    'error' => $exception->getMessage(),
                 ]);
-
-                return [
-                    'ok' => false,
-                    'status' => 'failed',
-                    'message' => $errorMessage,
-                    'whatsapp_url' => $fallbackUrl,
-                ];
             }
+        }
 
-            $schedule->update([
-                'whatsapp_status' => 'sent',
-                'whatsapp_sent_at' => now(),
-                'whatsapp_error' => null,
-            ]);
-
-            Log::info('WhatsApp schedule reminder sent', [
-                'schedule_id' => $schedule->id,
-                'driver' => $driver,
-                'sender' => $senderNumber,
-                'target' => $targetPhone,
-            ]);
-
-            return [
-                'ok' => true,
-                'status' => 'sent',
-                'message' => "Pesan pengingat WhatsApp Unit BK berhasil dikirim 1 kali dari {$senderNumber} ke {$schedule->phone_number}.",
-                'whatsapp_url' => $fallbackUrl,
-            ];
-        } catch (Throwable $exception) {
-            $isLocal = $driver === 'local';
-            $reason = $isLocal
-                ? 'Layanan WhatsApp Web lokal belum aktif di ' . $endpoint . '. Pastikan server WhatsApp lokal berjalan dan QR Code sudah dipindai.'
-                : 'Koneksi ke WhatsApp Gateway gagal: ' . $exception->getMessage();
-            $this->markFailed($schedule, $reason);
-            Log::warning('WhatsApp schedule reminder exception', [
-                'schedule_id' => $schedule->id,
-                'driver' => $driver,
-                'target' => $targetPhone,
-                'error' => $exception->getMessage(),
-            ]);
+        if ($failedReasons !== []) {
+            $combinedError = implode(' | ', $failedReasons);
+            $this->markFailed($schedule, $combinedError);
 
             return [
                 'ok' => false,
                 'status' => 'failed',
-                'message' => $reason,
+                'message' => $combinedError,
                 'whatsapp_url' => $fallbackUrl,
             ];
         }
+
+        $schedule->update([
+            'whatsapp_status' => 'sent',
+            'whatsapp_sent_at' => now(),
+            'whatsapp_error' => null,
+        ]);
+
+        $recipientList = implode(' & ', $sentTargets);
+
+        return [
+            'ok' => true,
+            'status' => 'sent',
+            'message' => "Pesan pengingat WhatsApp Unit BK berhasil dikirim 1 kali dari {$senderNumber} ke {$recipientList}.",
+            'whatsapp_url' => $fallbackUrl,
+        ];
     }
 
     private function dispatchGatewayRequest(

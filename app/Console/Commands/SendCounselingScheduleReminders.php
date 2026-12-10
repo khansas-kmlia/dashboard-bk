@@ -21,7 +21,7 @@ class SendCounselingScheduleReminders extends Command
      *
      * @var string
      */
-    protected $description = 'Kirim pengingat jadwal konseling satu arah (maksimal 1x per jadwal) via WhatsApp pukul 08:00 WIB';
+    protected $description = 'Kirim pengingat jadwal konseling satu arah (maksimal 1x per jadwal) via WhatsApp pukul 08:00 WIB pada hari jadwal';
 
     /**
      * Execute the console command.
@@ -29,6 +29,7 @@ class SendCounselingScheduleReminders extends Command
     public function handle(WhatsAppService $whatsApp): int
     {
         $scheduleId = $this->option('schedule');
+        $todayWib = now('Asia/Jakarta')->toDateString();
 
         $query = CounselingSchedule::query()
             ->where(function ($builder): void {
@@ -39,16 +40,15 @@ class SendCounselingScheduleReminders extends Command
             ->orderBy('schedule_time');
 
         if ($scheduleId !== null && $scheduleId !== '') {
-            $query->whereKey((int) $scheduleId);
+            $schedules = $query->whereKey((int) $scheduleId)->get();
         } else {
-            $todayWib = now('Asia/Jakarta')->toDateString();
-            $query->whereDate('schedule_date', $todayWib);
+            $schedules = $query
+                ->whereDate('schedule_date', $todayWib)
+                ->get();
         }
 
-        $schedules = $query->get();
-
         if ($schedules->isEmpty()) {
-            $this->info('Tidak ada jadwal konseling yang belum terkirim untuk pengingat WhatsApp saat ini.');
+            $this->info('Tidak ada jadwal konseling hari ini yang perlu dikirim pengingat WhatsApp.');
 
             return self::SUCCESS;
         }
@@ -61,10 +61,11 @@ class SendCounselingScheduleReminders extends Command
 
             if ($result['ok']) {
                 $sentCount++;
-                $this->info("[TERKIRIM 1x] #{$schedule->id} {$schedule->name} ({$schedule->phone_number})");
+                $targets = implode(' & ', array_column($schedule->recipientPhoneTargets(), 'raw'));
+                $this->info("[TERKIRIM 1x] #{$schedule->id} {$schedule->name} ({$targets})");
             } else {
                 $failedCount++;
-                $this->warn("[GAGAL] #{$schedule->id} {$schedule->name} ({$schedule->phone_number}): {$result['message']}");
+                $this->warn("[GAGAL] #{$schedule->id} {$schedule->name}: {$result['message']}");
             }
         }
 

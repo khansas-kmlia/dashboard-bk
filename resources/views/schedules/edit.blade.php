@@ -51,7 +51,7 @@
 
             <div class="md:col-span-6">
                 <label for="phone_number" class="block text-xs font-bold text-slate-700 mb-1.5">
-                    Nomor Telepon <span class="text-rose-500">*</span>
+                    Nomor Telepon Peserta <span class="text-rose-500">*</span>
                 </label>
                 <input type="tel"
                        name="phone_number"
@@ -89,7 +89,7 @@
                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
             </div>
 
-            <div class="md:col-span-6">
+            <div class="md:col-span-12">
                 <label for="location" class="block text-xs font-bold text-slate-700 mb-1.5">
                     Tempat <span class="text-rose-500">*</span>
                 </label>
@@ -117,6 +117,19 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+
+            <div class="md:col-span-6">
+                <label for="counselor_phone_number" class="block text-xs font-bold text-slate-700 mb-1.5">
+                    Nomor Telepon Psikolog <span class="text-rose-500">*</span>
+                </label>
+                <input type="tel"
+                       name="counselor_phone_number"
+                       id="counselor_phone_number"
+                       required
+                       value="{{ old('counselor_phone_number', $schedule->counselor_phone_number) }}"
+                       placeholder="Contoh: 081234567890"
+                       class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
             </div>
 
             <div class="md:col-span-12 flex items-center justify-end gap-3 pt-2">

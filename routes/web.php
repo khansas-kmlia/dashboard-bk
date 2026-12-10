@@ -48,12 +48,16 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/jadwal', [CounselingScheduleController::class, 'index'])->name('schedules.index');
         Route::post('/jadwal', [CounselingScheduleController::class, 'store'])->name('schedules.store');
-        Route::get('/jadwal/whatsapp/status', [CounselingScheduleController::class, 'whatsappStatus'])->name('schedules.whatsapp.status');
-        Route::post('/jadwal/whatsapp/logout', [CounselingScheduleController::class, 'whatsappLogout'])->name('schedules.whatsapp.logout');
+        Route::get('/jadwal/whatsapp/status', [CounselingScheduleController::class, 'whatsappStatus'])
+            ->middleware('throttle:60,1')
+            ->name('schedules.whatsapp.status');
+        Route::post('/jadwal/whatsapp/logout', [CounselingScheduleController::class, 'whatsappLogout'])
+            ->middleware('throttle:10,1')
+            ->name('schedules.whatsapp.logout');
         Route::get('/jadwal/{counselingSchedule}/edit', [CounselingScheduleController::class, 'edit'])->name('schedules.edit');
         Route::put('/jadwal/{counselingSchedule}', [CounselingScheduleController::class, 'update'])->name('schedules.update');
         Route::post('/jadwal/{counselingSchedule}/kirim-wa', [CounselingScheduleController::class, 'sendWhatsapp'])
-            ->middleware('throttle:30,1')
+            ->middleware('throttle:15,1')
             ->name('schedules.send-whatsapp');
         Route::delete('/jadwal/{counselingSchedule}', [CounselingScheduleController::class, 'destroy'])->name('schedules.destroy');
     });

@@ -78,6 +78,7 @@ class CounselingScheduleController extends Controller
             'whatsAppGatewayReady' => $whatsApp->isGatewayConfigured(),
             'whatsAppSender' => (string) config('services.whatsapp.sender', '085710044423'),
             'whatsAppDriver' => strtoupper((string) config('services.whatsapp.driver', 'local')),
+            'whatsAppLeadMinutes' => max(0, (int) config('services.whatsapp.reminder_minutes_before', 10)),
             'search' => $search,
             'locationFilter' => $locationFilter,
             'counselorFilter' => $counselorFilter,
@@ -227,7 +228,7 @@ class CounselingScheduleController extends Controller
     /**
      * Validate counseling schedule form request fields.
      *
-     * @return array{name: string, phone_number: string, schedule_date: string, schedule_time: string, location: string, counselor_name: string}
+     * @return array{name: string, phone_number: string, schedule_date: string, schedule_time: string, location: string, counselor_name: string, counselor_phone_number: string}
      */
     private function validateSchedule(Request $request): array
     {
@@ -240,10 +241,11 @@ class CounselingScheduleController extends Controller
             'schedule_time' => ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'location' => ['required', 'string', Rule::in(CounselingSchedule::locationOptions())],
             'counselor_name' => ['required', 'string', Rule::in($psychologistNames)],
+            'counselor_phone_number' => ['required', 'string', 'max:30'],
         ], [
             'name.required' => 'Nama wajib diisi.',
-            'phone_number.required' => 'Nomor telepon wajib diisi.',
-            'phone_number.max' => 'Nomor telepon maksimal 30 karakter.',
+            'phone_number.required' => 'Nomor telepon peserta wajib diisi.',
+            'phone_number.max' => 'Nomor telepon peserta maksimal 30 karakter.',
             'schedule_date.required' => 'Hari/Tanggal wajib diisi.',
             'schedule_date.date' => 'Format Hari/Tanggal tidak valid.',
             'schedule_time.required' => 'Waktu wajib diisi.',
@@ -252,6 +254,8 @@ class CounselingScheduleController extends Controller
             'location.in' => 'Tempat harus Ruang Konseling 1 Bimbingan Konseling atau Ruang Konseling 2 Bimbingan Konseling.',
             'counselor_name.required' => 'Nama konselor wajib dipilih.',
             'counselor_name.in' => 'Nama konselor harus berasal dari daftar psikolog terdaftar.',
+            'counselor_phone_number.required' => 'Nomor telepon psikolog wajib diisi.',
+            'counselor_phone_number.max' => 'Nomor telepon psikolog maksimal 30 karakter.',
         ]);
     }
 }

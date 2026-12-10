@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,14 +15,48 @@ import makeWASocket, {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function readEnvValue(key) {
+    try {
+        const envPath = path.resolve(__dirname, '..', '.env');
+        if (!fs.existsSync(envPath)) {
+            return '';
+        }
+        const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+        for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith('#')) {
+                continue;
+            }
+            const eqIdx = trimmed.indexOf('=');
+            if (eqIdx === -1) {
+                continue;
+            }
+            const name = trimmed.slice(0, eqIdx).trim();
+            if (name === key) {
+                return trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
+            }
+        }
+    } catch {
+        // Fallback silently if .env cannot be read
+    }
+    return '';
+}
+
 const PORT = Number(process.env.WHATSAPP_GATEWAY_PORT || 3001);
 const HOST = '127.0.0.1';
-const LOCAL_SECRET = (process.env.WHATSAPP_LOCAL_SECRET || '').trim();
-const EXPECTED_SENDER = normalizePhone(process.env.WHATSAPP_SENDER || '085710044423');
+const LOCAL_SECRET = (process.env.WHATSAPP_LOCAL_SECRET || readEnvValue('WHATSAPP_API_TOKEN') || '').trim();
+const EXPECTED_SENDER = normalizePhone(process.env.WHATSAPP_SENDER || readEnvValue('WHATSAPP_SENDER') || '085710044423');
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.disable('x-powered-by');
+app.use(express.json({ limit: '64kb' }));
+app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+});
 
 let sock = null;
 let starting = false;
@@ -219,7 +254,9 @@ function authorizeRequest(req, res, next) {
         return next();
     }
     const provided = String(req.header('x-local-secret') || '').trim();
-    if (provided !== LOCAL_SECRET) {
+    const expectedBuf = Buffer.from(LOCAL_SECRET, 'utf8');
+    const providedBuf = Buffer.from(provided, 'utf8');
+    if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
         return res.status(401).json({ status: false, reason: 'Unauthorized local gateway secret.' });
     }
     return next();
@@ -236,10 +273,10 @@ app.get('/status', (_req, res) => {
 
 app.post('/send', async (req, res) => {
     const rawTarget = req.body?.target || req.body?.phone || '';
-    const message = String(req.body?.message || '');
+    const message = String(req.body?.message || '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
     const targetDigits = normalizePhone(rawTarget);
 
-    if (!targetDigits) {
+    if (!targetDigits || targetDigits.length < 9 || targetDigits.length > 15) {
         return res.status(422).json({
             status: false,
             reason: 'Nomor tujuan tidak valid.',

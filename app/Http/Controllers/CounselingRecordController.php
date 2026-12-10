@@ -22,7 +22,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -461,13 +463,76 @@ class CounselingRecordController extends Controller
                 if (count($kept) >= 10) {
                     break;
                 }
-                if ($file && $file->isValid()) {
-                    $kept[] = $file->store('counseling-photos', 'public');
+                if ($file instanceof UploadedFile && $file->isValid()) {
+                    $storedPath = $this->storeSanitizedPhoto($file);
+                    if ($storedPath !== null) {
+                        $kept[] = $storedPath;
+                    }
                 }
             }
         }
 
         return array_values($kept);
+    }
+
+    /**
+     * Validate actual image pixels and re-encode via GD so any EXIF or polyglot payloads are stripped.
+     */
+    private function storeSanitizedPhoto(UploadedFile $file): ?string
+    {
+        $realPath = $file->getRealPath();
+        if ($realPath === false) {
+            return null;
+        }
+
+        $imageInfo = @getimagesize($realPath);
+        if (! is_array($imageInfo) || ($imageInfo[0] ?? 0) < 1 || ($imageInfo[1] ?? 0) < 1) {
+            return null;
+        }
+
+        $mime = strtolower((string) ($imageInfo['mime'] ?? $file->getMimeType() ?? ''));
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return null;
+        }
+
+        if (! function_exists('imagecreatefromstring')) {
+            return $file->store('counseling-photos', 'public') ?: null;
+        }
+
+        $raw = @file_get_contents($realPath);
+        if ($raw === false) {
+            return null;
+        }
+
+        $source = @imagecreatefromstring($raw);
+        if ($source === false) {
+            return null;
+        }
+
+        ob_start();
+        $extension = 'jpg';
+        if ($mime === 'image/png' && function_exists('imagepng')) {
+            imagealphablending($source, false);
+            imagesavealpha($source, true);
+            imagepng($source, null, 6);
+            $extension = 'png';
+        } elseif ($mime === 'image/webp' && function_exists('imagewebp')) {
+            imagewebp($source, null, 88);
+            $extension = 'webp';
+        } else {
+            imagejpeg($source, null, 90);
+        }
+        $cleanBinary = (string) ob_get_clean();
+        imagedestroy($source);
+
+        if ($cleanBinary === '') {
+            return null;
+        }
+
+        $path = 'counseling-photos/' . Str::uuid()->toString() . '.' . $extension;
+        Storage::disk('public')->put($path, $cleanBinary);
+
+        return $path;
     }
 
     /**

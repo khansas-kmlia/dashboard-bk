@@ -42,6 +42,7 @@ return [
         'sender' => env('WHATSAPP_SENDER', '085710044423'),
         'session' => env('WHATSAPP_SESSION', 'default'),
         'timeout' => (int) env('WHATSAPP_TIMEOUT', 15),
+        'reminder_minutes_before' => (int) env('WHATSAPP_REMINDER_MINUTES_BEFORE', 10),
     ],
 
 ];

@@ -38,6 +38,7 @@ class CounselingSchedule extends Model
         'schedule_time',
         'location',
         'counselor_name',
+        'counselor_phone_number',
         'whatsapp_status',
         'whatsapp_sent_at',
         'whatsapp_error',
@@ -87,6 +88,7 @@ class CounselingSchedule extends Model
                     $sub->where('name', 'like', "%{$search}%")
                         ->orWhere('phone_number', 'like', "%{$search}%")
                         ->orWhere('counselor_name', 'like', "%{$search}%")
+                        ->orWhere('counselor_phone_number', 'like', "%{$search}%")
                         ->orWhere('location', 'like', "%{$search}%");
                 });
             })
@@ -123,6 +125,58 @@ class CounselingSchedule extends Model
     }
 
     /**
+     * Resolve the scheduled start timestamp in Asia/Jakarta timezone.
+     */
+    public function startDateTimeWib(): ?Carbon
+    {
+        if ($this->schedule_date === null) {
+            return null;
+        }
+
+        $time = trim((string) ($this->schedule_time ?? ''));
+        if (! preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $time)) {
+            return null;
+        }
+
+        return Carbon::createFromFormat(
+            'Y-m-d H:i',
+            $this->schedule_date->toDateString() . ' ' . $time,
+            'Asia/Jakarta'
+        );
+    }
+
+    /**
+     * Calculate the automated reminder trigger time in WIB (default 10 minutes before start).
+     */
+    public function reminderTriggerAtWib(?int $minutesBefore = null): ?Carbon
+    {
+        $start = $this->startDateTimeWib();
+        if ($start === null) {
+            return null;
+        }
+
+        $lead = max(0, $minutesBefore ?? (int) config('services.whatsapp.reminder_minutes_before', 10));
+
+        return $start->copy()->subMinutes($lead);
+    }
+
+    /**
+     * Determine whether this schedule is currently due for its one-time pre-session reminder.
+     */
+    public function isDueForReminder(Carbon $nowWib, ?int $minutesBefore = null): bool
+    {
+        $start = $this->startDateTimeWib();
+        $triggerAt = $this->reminderTriggerAtWib($minutesBefore);
+
+        if ($start === null || $triggerAt === null) {
+            return false;
+        }
+
+        return $nowWib->greaterThanOrEqualTo($triggerAt)
+            && $nowWib->lessThanOrEqualTo($start->copy()->addMinutes(60));
+    }
+
+    /**
      * Normalize an Indonesian phone number into international 62xxxxxxxxx format.
      */
     public static function normalizeWhatsappNumber(?string $raw): string
@@ -141,5 +195,36 @@ class CounselingSchedule extends Model
         }
 
         return $digits;
+    }
+
+    /**
+     * Collect unique normalized WhatsApp recipient targets (participant and psychologist).
+     *
+     * @return list<array{label: string, raw: string, normalized: string}>
+     */
+    public function recipientPhoneTargets(): array
+    {
+        $candidates = [
+            ['label' => 'Peserta', 'raw' => trim((string) ($this->phone_number ?? ''))],
+            ['label' => 'Psikolog', 'raw' => trim((string) ($this->counselor_phone_number ?? ''))],
+        ];
+
+        $targets = [];
+        $seenNormalized = [];
+
+        foreach ($candidates as $candidate) {
+            $normalized = self::normalizeWhatsappNumber($candidate['raw']);
+            if ($normalized === '' || isset($seenNormalized[$normalized])) {
+                continue;
+            }
+            $seenNormalized[$normalized] = true;
+            $targets[] = [
+                'label' => $candidate['label'],
+                'raw' => $candidate['raw'],
+                'normalized' => $normalized,
+            ];
+        }
+
+        return $targets;
     }
 }

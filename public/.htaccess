@@ -7,6 +7,8 @@
 
     # Block access to hidden dotfiles and sensitive files
     RewriteRule "(^|/)\." - [F,L]
+    RewriteRule "(?i)\.(env|sqlite|db|key|log|sql|bak)$" - [F,L]
+    RewriteRule "^(composer\.(json|lock)|package(-lock)?\.json)$" - [F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
