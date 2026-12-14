@@ -246,6 +246,21 @@
             <!-- Logged-in User Profile & Logout in Sidebar Footer -->
             @if ($currentUser)
                 <div class="p-4 border-t border-slate-800/80 bg-slate-950/50 space-y-3">
+                    <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 border border-slate-800 px-2.5 py-2">
+                        <span class="text-[11px] font-semibold text-slate-300">Panduan Pengguna</span>
+                        <div class="flex items-center gap-1.5">
+                            <a href="{{ asset('downloads/Panduan_Penggunaan_C-AJI.pdf') }}"
+                               download="Panduan_Penggunaan_C-AJI.pdf"
+                               class="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300 hover:bg-sky-500 hover:text-white transition-colors">
+                                PDF
+                            </a>
+                            <a href="{{ asset('downloads/Panduan_Penggunaan_C-AJI.png') }}"
+                               download="Panduan_Penggunaan_C-AJI.png"
+                               class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500 hover:text-white transition-colors">
+                                PNG
+                            </a>
+                        </div>
+                    </div>
                     <div class="flex items-center gap-3">
                         <div class="w-9 h-9 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 font-bold text-xs flex items-center justify-center shrink-0">
                             {{ strtoupper(substr($currentUser->name, 0, 2)) }}
